@@ -1,0 +1,409 @@
+<Window x:Class="LivelyDesk.ControlPanelWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="LivelyDesk — Bảng điều khiển"
+        Width="760" Height="590"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        FontFamily="Segoe UI">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="BgDark" Color="#F2111522" />
+        <SolidColorBrush x:Key="CardBg" Color="#FF1A2033" />
+        <SolidColorBrush x:Key="CardBorder" Color="#FF2A334D" />
+        <SolidColorBrush x:Key="TextPrimary" Color="#FFF1F5F9" />
+        <SolidColorBrush x:Key="TextMuted" Color="#FF94A3B8" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#FFFF85B3" />
+
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        </Style>
+
+        <Style x:Key="CardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource CardBg}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="14" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+
+        <Style x:Key="PresetButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#FF232B42" />
+            <Setter Property="Foreground" Value="#FFE2E8F0" />
+            <Setter Property="BorderBrush" Value="#FF334155" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#FF334166" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#FFFF85B3" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ToggleCheckBox" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border x:Name="Track" Width="40" Height="22" CornerRadius="11"
+                                    Background="#FF334155" VerticalAlignment="Center">
+                                <Ellipse x:Name="Thumb" Width="16" Height="16" Fill="White"
+                                         HorizontalAlignment="Left" Margin="3,0,0,0" />
+                            </Border>
+                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="#FFFF6BA6" />
+                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="Thumb" Property="Margin" Value="0,0,3,0" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ComboBox">
+            <Setter Property="Background" Value="#FF232B42" />
+            <Setter Property="Foreground" Value="#FF111522" />
+            <Setter Property="BorderBrush" Value="#FF3B486B" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="Height" Value="30" />
+        </Style>
+    </Window.Resources>
+
+    <Border Background="{StaticResource BgDark}" BorderBrush="#FF475569" BorderThickness="1.5" CornerRadius="16" Margin="6">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="54" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="48" />
+            </Grid.RowDefinitions>
+
+            <!-- Title Bar -->
+            <Border Grid.Row="0" Background="#FF161C2E" CornerRadius="16,16,0,0"
+                    MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid Margin="18,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="✨" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Text="LivelyDesk" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" />
+                        <Border Background="#33FF85B3" CornerRadius="6" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Desktop Live FX" FontSize="11" Foreground="#FFFFA8CC" FontWeight="SemiBold" />
+                        </Border>
+                        <Border Background="#3300F5D4" CornerRadius="6" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtPerfBadge" Text="GPU Tier 2 • -- FPS" FontSize="11" Foreground="#FF67F9E4" FontWeight="SemiBold" />
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <CheckBox x:Name="ChkPauseAll" Content="Tạm dừng" Style="{StaticResource ToggleCheckBox}"
+                                  Margin="0,0,14,0" Checked="SettingChanged" Unchecked="SettingChanged" />
+                        <Button Content="—" Width="30" Height="28" Click="BtnMinimize_Click"
+                                Style="{StaticResource PresetButtonStyle}" Padding="0" Margin="0,0,6,0"
+                                ToolTip="Thu gọn xuống System Tray" />
+                        <Button Content="✕" Width="30" Height="28" Click="BtnHideToTray_Click"
+                                Style="{StaticResource PresetButtonStyle}" Padding="0" Margin="0"
+                                ToolTip="Ẩn xuống System Tray" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Presets Bar -->
+            <Border Grid.Row="1" Background="#FF141929" BorderBrush="#FF222A40" BorderThickness="0,1,0,1" Padding="18,10">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Preset nhanh:" Foreground="{StaticResource TextMuted}"
+                               FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <Button Content="🌸 Sakura Chill" Tag="Sakura Chill" Click="Preset_Click" Style="{StaticResource PresetButtonStyle}" />
+                    <Button Content="⚡ Cyberpunk Neon" Tag="Cyberpunk Neon" Click="Preset_Click" Style="{StaticResource PresetButtonStyle}" />
+                    <Button Content="❄️ Winter Night" Tag="Winter Night" Click="Preset_Click" Style="{StaticResource PresetButtonStyle}" />
+                    <Button Content="✨ Firefly Forest" Tag="Firefly Forest" Click="Preset_Click" Style="{StaticResource PresetButtonStyle}" />
+                    <Button Content="🌠 Starry Night" Tag="Starry Night" Click="Preset_Click" Style="{StaticResource PresetButtonStyle}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Main Content Grid -->
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="18,14,18,6">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left Column -->
+                    <StackPanel Grid.Column="0">
+                        <!-- Particles Card -->
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <TextBlock Text="🌸 Hạt phủ màn hình (Xuyên chuột)" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="ChkParticles" HorizontalAlignment="Right" Style="{StaticResource ToggleCheckBox}"
+                                              Checked="SettingChanged" Unchecked="SettingChanged" />
+                                </Grid>
+
+                                <TextBlock Text="Chế độ hạt" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                <ComboBox x:Name="CmbParticleMode" SelectionChanged="SettingChanged" Margin="0,0,0,10">
+                                    <ComboBoxItem Content="Hoa anh đào (Sakura)" Tag="Sakura" />
+                                    <ComboBoxItem Content="Tuyết rơi (Snow)" Tag="Snow" />
+                                    <ComboBoxItem Content="Đom đóm phát sáng (Fireflies)" Tag="Fireflies" />
+                                    <ComboBoxItem Content="Mưa sao băng (Shooting Stars)" Tag="ShootingStars" />
+                                    <ComboBoxItem Content="Bong bóng Neon (Neon Bubbles)" Tag="NeonBubbles" />
+                                </ComboBox>
+
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock Text="Mật độ hạt" Foreground="{StaticResource TextMuted}" FontSize="12" />
+                                    <TextBlock x:Name="TxtParticleDensity" HorizontalAlignment="Right" FontSize="12" />
+                                </DockPanel>
+                                <Slider x:Name="SldParticleDensity" Minimum="0.1" Maximum="1.0" ValueChanged="SettingChanged" Margin="0,0,0,8" />
+
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock Text="Tốc độ rơi / bay" Foreground="{StaticResource TextMuted}" FontSize="12" />
+                                    <TextBlock x:Name="TxtParticleSpeed" HorizontalAlignment="Right" FontSize="12" />
+                                </DockPanel>
+                                <Slider x:Name="SldParticleSpeed" Minimum="0.3" Maximum="2.0" ValueChanged="SettingChanged" Margin="0,0,0,8" />
+
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="Độ rõ (Opacity)" Foreground="{StaticResource TextMuted}" FontSize="12" />
+                                    <TextBlock x:Name="TxtParticleOpacity" HorizontalAlignment="Right" FontSize="12" />
+                                </DockPanel>
+                                <Slider x:Name="SldParticleOpacity" Minimum="0.2" Maximum="1.0" ValueChanged="SettingChanged" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Cursor FX Card -->
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <TextBlock Text="✨ Hiệu ứng con trỏ chuột" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="ChkCursorFx" HorizontalAlignment="Right" Style="{StaticResource ToggleCheckBox}"
+                                              Checked="SettingChanged" Unchecked="SettingChanged" />
+                                </Grid>
+
+                                <TextBlock Text="Chế độ hiệu ứng theo chuột (10 kiểu)" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                <ComboBox x:Name="CmbCursorStyle" SelectionChanged="SettingChanged" Margin="0,0,0,10">
+                                    <ComboBoxItem Content="✨ Bụi sao lấp lánh (Stardust)" Tag="Stardust" />
+                                    <ComboBoxItem Content="🌈 Dải lụa Neon (Neon Ribbon)" Tag="NeonRibbon" />
+                                    <ComboBoxItem Content="⭐ Ngôi sao xoay (Sparkles)" Tag="Sparkles" />
+                                    <ComboBoxItem Content="🌸 Cánh hoa anh đào (Sakura Petals)" Tag="SakuraPetals" />
+                                    <ComboBoxItem Content="⚡ Tia sét Cyber (Lightning)" Tag="Lightning" />
+                                    <ComboBoxItem Content="🔥 Lửa ma thuật (Magic Flame)" Tag="MagicFlame" />
+                                    <ComboBoxItem Content="🫧 Bong bóng cầu vồng (Rainbow Bubbles)" Tag="RainbowBubbles" />
+                                    <ComboBoxItem Content="🐾 Dấu chân Chimera (Paw Prints)" Tag="PawPrints" />
+                                    <ComboBoxItem Content="🪐 Quỹ đạo tinh vân (Orbit Halo)" Tag="OrbitHalo" />
+                                    <ComboBoxItem Content="🎯 Vòng ngắm Cyber (Cyber Reticle)" Tag="CyberReticle" />
+                                </ComboBox>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Hiệu ứng khi Click" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                        <ComboBox x:Name="CmbClickFxStyle" SelectionChanged="SettingChanged">
+                                            <ComboBoxItem Content="🌊 Sóng gợn + tia sáng" Tag="RippleBurst" />
+                                            <ComboBoxItem Content="🎆 Pháo hoa mini" Tag="Fireworks" />
+                                            <ComboBoxItem Content="💖 Bắn tim &amp; sao" Tag="HeartBurst" />
+                                            <ComboBoxItem Content="⚡ Xung điện lục giác" Tag="Shockwave" />
+                                            <ComboBoxItem Content="❌ Tắt hiệu ứng click" Tag="None" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Màu hiệu ứng chuột" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                        <ComboBox x:Name="CmbCursorColor" SelectionChanged="SettingChanged">
+                                            <ComboBoxItem Content="🎨 Theo màu Preset" Tag="PresetAccent" />
+                                            <ComboBoxItem Content="🌈 Cầu vồng RGB" Tag="Rainbow" />
+                                            <ComboBoxItem Content="🌸 Hồng Sakura" Tag="SakuraPink" />
+                                            <ComboBoxItem Content="⚡ Cyan – Tím Neon" Tag="CyberCyan" />
+                                            <ComboBoxItem Content="🌟 Vàng Kim" Tag="GoldenStar" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+
+                                <CheckBox x:Name="ChkCursorGlow" Content="💫 Vòng sáng hào quang quanh con trỏ"
+                                          Style="{StaticResource ToggleCheckBox}" Margin="0,0,0,10"
+                                          Checked="SettingChanged" Unchecked="SettingChanged" />
+
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="Độ rực rỡ &amp; kích thước" Foreground="{StaticResource TextMuted}" FontSize="12" />
+                                    <TextBlock x:Name="TxtCursorIntensity" HorizontalAlignment="Right" FontSize="12" />
+                                </DockPanel>
+                                <Slider x:Name="SldCursorIntensity" Minimum="0.3" Maximum="1.5" ValueChanged="SettingChanged" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Right Column -->
+                    <StackPanel Grid.Column="2">
+                        <!-- Audio Visualizer Card -->
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <TextBlock Text="🎵 Sóng nhạc theo âm thanh máy" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="ChkVisualizer" HorizontalAlignment="Right" Style="{StaticResource ToggleCheckBox}"
+                                              Checked="SettingChanged" Unchecked="SettingChanged" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Kiểu sóng" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                        <ComboBox x:Name="CmbVisStyle" SelectionChanged="SettingChanged">
+                                            <ComboBoxItem Content="Thanh Neon" Tag="NeonBars" />
+                                            <ComboBoxItem Content="Sóng gương" Tag="MirrorWave" />
+                                            <ComboBoxItem Content="Hạt nổi" Tag="FloatingDots" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Màu sắc" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                        <ComboBox x:Name="CmbVisColor" SelectionChanged="SettingChanged">
+                                            <ComboBoxItem Content="Theo Preset" Tag="PresetAccent" />
+                                            <ComboBoxItem Content="Cầu vồng RGB" Tag="Rainbow" />
+                                            <ComboBoxItem Content="Cyber Neon" Tag="CyberNeon" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock Text="Độ nhạy âm thanh" Foreground="{StaticResource TextMuted}" FontSize="12" />
+                                    <TextBlock x:Name="TxtVisSensitivity" HorizontalAlignment="Right" FontSize="12" />
+                                </DockPanel>
+                                <Slider x:Name="SldVisSensitivity" Minimum="0.4" Maximum="2.5" ValueChanged="SettingChanged" Margin="0,0,0,8" />
+
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="Chiều cao sóng nhạc" Foreground="{StaticResource TextMuted}" FontSize="12" />
+                                    <TextBlock x:Name="TxtVisHeight" HorizontalAlignment="Right" FontSize="12" />
+                                </DockPanel>
+                                <Slider x:Name="SldVisHeight" Minimum="20" Maximum="160" ValueChanged="SettingChanged" Margin="0,0,0,10" />
+
+                                <TextBlock Text="Vùng hiển thị (Sóng nhạc &amp; Thú cưng)" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                <ComboBox x:Name="CmbDockRegion" SelectionChanged="SettingChanged" Margin="0,0,0,8">
+                                    <ComboBoxItem Content="↙️ Góc trái Taskbar (Gọn đẹp)" Tag="BottomLeft" />
+                                    <ComboBoxItem Content="↔️ Chính giữa màn hình" Tag="Center" />
+                                    <ComboBoxItem Content="⬛ Toàn chiều rộng" Tag="FullWidth" />
+                                </ComboBox>
+
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="Độ rộng vùng góc trái" Foreground="{StaticResource TextMuted}" FontSize="12" />
+                                    <TextBlock x:Name="TxtLeftZoneWidth" HorizontalAlignment="Right" FontSize="12" />
+                                </DockPanel>
+                                <Slider x:Name="SldLeftZoneWidth" Minimum="0.12" Maximum="0.45" ValueChanged="SettingChanged" Margin="0,0,0,10" />
+
+                                <CheckBox x:Name="ChkAnchorBottom" Content="Đặt sát đáy màn hình (trên vùng Taskbar)"
+                                          Style="{StaticResource ToggleCheckBox}" Margin="0,0,0,8"
+                                          Checked="SettingChanged" Unchecked="SettingChanged" />
+
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="Tinh chỉnh vị trí cao/thấp (Offset Y)" Foreground="{StaticResource TextMuted}" FontSize="12" />
+                                    <TextBlock x:Name="TxtVerticalOffset" HorizontalAlignment="Right" FontSize="12" />
+                                </DockPanel>
+                                <Slider x:Name="SldVerticalOffset" Minimum="-20" Maximum="80" ValueChanged="SettingChanged" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Desktop Pet Card -->
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <TextBlock Text="🐾 Thú cưng chạy trên Taskbar" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <CheckBox x:Name="ChkPet" HorizontalAlignment="Right" Style="{StaticResource ToggleCheckBox}"
+                                              Checked="SettingChanged" Unchecked="SettingChanged" />
+                                </Grid>
+
+                                <TextBlock Text="Chọn Chimera 2D Anime (Sprite động)" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                <ComboBox x:Name="CmbPetType" SelectionChanged="SettingChanged" Margin="0,0,0,8">
+                                    <ComboBoxItem Content="👒 Bubbles (Chuẩn video Let's Bubbles Dance!)" Tag="Bubbles" />
+                                    <ComboBoxItem Content="🎀 Firebright (Xanh bạc hà + đuôi vàng)" Tag="Firebright" />
+                                    <ComboBoxItem Content="🕶️ Kafkanon (Tím mận + kính râm)" Tag="Kafkanon" />
+                                    <ComboBoxItem Content="📸 Sugarcrystal Camera (Hồng pastel + hoa)" Tag="SugarcrystalCamera" />
+                                    <ComboBoxItem Content="📂 Dùng file GIF / PNG động tự chọn..." Tag="CustomGif" />
+                                </ComboBox>
+
+                                <Button x:Name="BtnPickCustomGif" Content="📂 Chọn file GIF / PNG động từ máy..."
+                                        Click="BtnPickCustomGif_Click" Style="{StaticResource PresetButtonStyle}"
+                                        HorizontalAlignment="Stretch" Margin="0,0,0,10" />
+
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock Text="Kích thước thú cưng" Foreground="{StaticResource TextMuted}" FontSize="12" />
+                                    <TextBlock x:Name="TxtPetScale" HorizontalAlignment="Right" FontSize="12" />
+                                </DockPanel>
+                                <Slider x:Name="SldPetScale" Minimum="0.6" Maximum="1.8" ValueChanged="SettingChanged" Margin="0,0,0,8" />
+
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock Text="Tốc độ di chuyển &amp; nhún" Foreground="{StaticResource TextMuted}" FontSize="12" />
+                                    <TextBlock x:Name="TxtPetSpeed" HorizontalAlignment="Right" FontSize="12" />
+                                </DockPanel>
+                                <Slider x:Name="SldPetSpeed" Minimum="0.3" Maximum="2.0" ValueChanged="SettingChanged" Margin="0,0,0,8" />
+
+                                <CheckBox x:Name="ChkPetFollow" Content="Đi theo con trỏ chuột khi ở gần"
+                                          Style="{StaticResource ToggleCheckBox}" Margin="0,2,0,8"
+                                          Checked="SettingChanged" Unchecked="SettingChanged" />
+                                <CheckBox x:Name="ChkPetDance" Content="Nhảy nhót theo nhịp nhạc đang phát"
+                                          Style="{StaticResource ToggleCheckBox}"
+                                          Checked="SettingChanged" Unchecked="SettingChanged" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- General Settings Card -->
+                        <Border Style="{StaticResource CardStyle}" Margin="0">
+                            <StackPanel>
+                                <TextBlock Text="⚙️ Cài đặt hệ thống" FontSize="14" FontWeight="Bold" Margin="0,0,0,8" />
+                                <CheckBox x:Name="ChkPauseFullscreen" Content="Tự tạm dừng khi chơi game / xem toàn màn hình"
+                                          Style="{StaticResource ToggleCheckBox}" Margin="0,0,0,8"
+                                          Checked="SettingChanged" Unchecked="SettingChanged" />
+                                <CheckBox x:Name="ChkDedicatedGpu" Content="Ưu tiên chạy bằng GPU rời (High Performance)"
+                                          Style="{StaticResource ToggleCheckBox}" Margin="0,0,0,8"
+                                          Checked="SettingChanged" Unchecked="SettingChanged" />
+                                <CheckBox x:Name="ChkStartWindows" Content="Tự khởi động cùng Windows"
+                                          Style="{StaticResource ToggleCheckBox}"
+                                          Checked="SettingChanged" Unchecked="SettingChanged" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+
+            <!-- Footer -->
+            <Border Grid.Row="3" Background="#FF141929" CornerRadius="0,0,16,16" Padding="18,0">
+                <Grid>
+                    <TextBlock Text="💡 Mẹo: Di chuột hoặc click vào thú cưng trên Taskbar để vuốt ve! Đóng cửa sổ này sẽ thu gọn xuống System Tray."
+                               Foreground="{StaticResource TextMuted}" FontSize="11.5" VerticalAlignment="Center" />
+                    <Button Content="Thoát hoàn toàn" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Click="BtnExitApp_Click" Style="{StaticResource PresetButtonStyle}"
+                            Background="#FF3B1E2E" BorderBrush="#FF7F2D4E" Margin="0" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

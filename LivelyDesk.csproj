@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>LivelyDesk</AssemblyName>
+    <RootNamespace>LivelyDesk</RootNamespace>
+    <Version>1.0.0</Version>
+    <Authors>LivelyDesk</Authors>
+    <Description>All-in-one Windows Desktop Liveliness Tool</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Sprites\*\frame_*.png" />
+  </ItemGroup>
+
+</Project>

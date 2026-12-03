@@ -1,0 +1,20 @@
+# Build outputs
+bin/
+obj/
+app/
+app_*/
+release_pkg/
+*.zip
+*.user
+*.suo
+
+# Intermediate raw assets & temp previews
+Assets/Raw/
+Assets/Sprites/*/_preview*.png
+Assets/Sprites/*/key_*.png
+
+# IDE / OS
+.vs/
+.vscode/
+Thumbs.db
+desktop.ini
