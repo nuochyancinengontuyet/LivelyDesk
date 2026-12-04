@@ -25,9 +25,14 @@ jobs:
         run: dotnet --info
 
       - name: Publish Self-Contained Portable Windows x64 (WPF-safe)
+        shell: pwsh
         run: |
+          $tag = if ("${{ github.ref_name }}".StartsWith("v")) { "${{ github.ref_name }}" } else { "${{ github.event.inputs.tag }}" }
+          if (-not $tag) { $tag = "v1.3.0" }
+          $ver = $tag.TrimStart('v', 'V')
           dotnet publish LivelyDesk.csproj -c Release -r win-x64 `
             --self-contained true `
+            -p:Version=$ver `
             -p:PublishSingleFile=false `
             -p:PublishReadyToRun=false `
             -p:DebugType=none `

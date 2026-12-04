@@ -2,9 +2,11 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using LivelyDesk.Models;
 using LivelyDesk.Native;
+using LivelyDesk.Services;
 
 namespace LivelyDesk;
 
@@ -14,6 +16,8 @@ public partial class ControlPanelWindow : Window
     private readonly Action _exitCallback;
     private readonly Func<(double fps, int tier)> _perfProvider;
     private readonly DispatcherTimer _perfTimer;
+    private UpdateInfo? _availableUpdate;
+    private bool _isUpdating;
     private bool _isLoading = true;
 
     public ControlPanelWindow(AppSettings settings, Action exitCallback, Func<(double fps, int tier)> perfProvider)
@@ -23,6 +27,7 @@ public partial class ControlPanelWindow : Window
         _perfProvider = perfProvider;
         _isLoading = true;
         InitializeComponent();
+        BtnUpdate.Content = $"🔄 Cập nhật ({AutoUpdater.CurrentVersionTag})";
         SyncFromSettings();
 
         _perfTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -216,6 +221,90 @@ public partial class ControlPanelWindow : Window
     {
         if (e.LeftButton == MouseButtonState.Pressed)
             DragMove();
+    }
+
+    public void NotifyUpdateAvailable(UpdateInfo info)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            _availableUpdate = info;
+            BtnUpdate.Content = $"⬇️ Có bản mới {info.TagName} — Cập nhật ngay!";
+            BtnUpdate.Background = new SolidColorBrush(Color.FromRgb(18, 92, 68));
+            BtnUpdate.BorderBrush = new SolidColorBrush(Color.FromRgb(38, 214, 152));
+        });
+    }
+
+    public async Task TriggerUpdateCheckFromTrayAsync()
+    {
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+        await HandleUpdateButtonAsync();
+    }
+
+    private async void BtnUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        await HandleUpdateButtonAsync();
+    }
+
+    private async Task HandleUpdateButtonAsync()
+    {
+        if (_isUpdating) return;
+        _isUpdating = true;
+        BtnUpdate.IsEnabled = false;
+
+        try
+        {
+            if (_availableUpdate == null)
+            {
+                BtnUpdate.Content = "⏳ Đang kiểm tra...";
+                var found = await AutoUpdater.CheckForUpdateAsync();
+                if (found == null)
+                {
+                    BtnUpdate.Content = $"✅ Đã mới nhất ({AutoUpdater.CurrentVersionTag})";
+                    return;
+                }
+                _availableUpdate = found;
+                BtnUpdate.Content = $"⬇️ Có bản mới {found.TagName} — Cập nhật ngay!";
+                BtnUpdate.Background = new SolidColorBrush(Color.FromRgb(18, 92, 68));
+                BtnUpdate.BorderBrush = new SolidColorBrush(Color.FromRgb(38, 214, 152));
+            }
+
+            var confirm = System.Windows.MessageBox.Show(
+                $"Đã có phiên bản mới {_availableUpdate.TagName} (hiện tại: {AutoUpdater.CurrentVersionTag}).\n\nBạn có muốn tự động tải về và cập nhật ngay không?\n(Mọi cài đặt cá nhân sẽ được giữ nguyên!)",
+                "Cập nhật LivelyDesk",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes)
+                return;
+
+            var progress = new Progress<int>(pct =>
+            {
+                BtnUpdate.Content = pct < 100 ? $"⬇️ Đang tải... {pct}%" : "📦 Đang cài đặt...";
+            });
+
+            bool ok = await AutoUpdater.DownloadAndApplyUpdateAsync(_availableUpdate, progress);
+            if (ok)
+            {
+                BtnUpdate.Content = "🔄 Đang khởi động lại...";
+                _exitCallback();
+            }
+            else
+            {
+                System.Windows.MessageBox.Show(
+                    "Không thể tải bản cập nhật lúc này. Vui lòng kiểm tra kết nối mạng và thử lại!",
+                    "LivelyDesk Updater",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                BtnUpdate.Content = $"⬇️ Thử cập nhật lại ({_availableUpdate.TagName})";
+            }
+        }
+        finally
+        {
+            _isUpdating = false;
+            BtnUpdate.IsEnabled = true;
+        }
     }
 
     private void BtnMinimize_Click(object sender, RoutedEventArgs e) => Hide();

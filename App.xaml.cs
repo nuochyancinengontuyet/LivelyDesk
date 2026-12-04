@@ -4,6 +4,7 @@ using System.Windows;
 using LivelyDesk.Audio;
 using LivelyDesk.Models;
 using LivelyDesk.Native;
+using LivelyDesk.Services;
 using WinForms = System.Windows.Forms;
 
 namespace LivelyDesk;
@@ -74,6 +75,9 @@ public partial class App : System.Windows.Application
             // Show control panel on first launch so user sees everything immediately
             _controlPanel.Show();
             _controlPanel.Activate();
+
+            // Silent background check for GitHub Releases update after 3s
+            _ = CheckUpdateOnStartupAsync();
         }
         catch (Exception ex)
         {
@@ -185,11 +189,32 @@ public partial class App : System.Windows.Application
         menu.Items.Add(togglePet);
         menu.Items.Add(toggleMedia);
         menu.Items.Add(new WinForms.ToolStripSeparator());
+        menu.Items.Add("🔄 Kiểm tra cập nhật online", null, (_, _) => _ = _controlPanel.TriggerUpdateCheckFromTrayAsync());
         menu.Items.Add(togglePause);
         menu.Items.Add("❌ Thoát LivelyDesk", null, (_, _) => ExitApp());
 
         _trayIcon.ContextMenuStrip = menu;
         _trayIcon.DoubleClick += (_, _) => ShowControlPanel();
+        _trayIcon.BalloonTipClicked += (_, _) => _ = _controlPanel.TriggerUpdateCheckFromTrayAsync();
+    }
+
+    private async Task CheckUpdateOnStartupAsync()
+    {
+        try
+        {
+            await Task.Delay(3000);
+            var update = await AutoUpdater.CheckForUpdateAsync();
+            if (update != null)
+            {
+                _controlPanel.NotifyUpdateAvailable(update);
+                _trayIcon.ShowBalloonTip(
+                    5000,
+                    $"LivelyDesk có bản cập nhật mới {update.TagName}!",
+                    "Bấm vào đây hoặc mở Bảng điều khiển để cập nhật tự động 1-click.",
+                    WinForms.ToolTipIcon.Info);
+            }
+        }
+        catch { }
     }
 
     private void ShowControlPanel()
@@ -215,6 +240,18 @@ public partial class App : System.Windows.Application
 
     private static Icon CreateSparkleTrayIcon()
     {
+        try
+        {
+            var uri = new Uri("pack://application:,,,/Assets/app.ico", UriKind.Absolute);
+            var streamInfo = System.Windows.Application.GetResourceStream(uri);
+            if (streamInfo != null)
+            {
+                using var s = streamInfo.Stream;
+                return new Icon(s, 32, 32);
+            }
+        }
+        catch { }
+
         using var bmp = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(bmp))
         {
