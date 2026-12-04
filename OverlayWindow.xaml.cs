@@ -12,6 +12,7 @@ public partial class OverlayWindow : Window
 {
     private readonly AppSettings _settings;
     private readonly WasapiAudioVisualizer _audio;
+    private readonly WindowsMediaSessionService _media;
     private readonly GlobalMouseHook _mouseHook;
     private readonly OverlaySurface _surface;
 
@@ -27,11 +28,12 @@ public partial class OverlayWindow : Window
     public double CurrentFps { get; private set; }
     public int RenderTier => RenderCapability.Tier >> 16;
 
-    public OverlayWindow(AppSettings settings, WasapiAudioVisualizer audio, GlobalMouseHook mouseHook)
+    public OverlayWindow(AppSettings settings, WasapiAudioVisualizer audio, WindowsMediaSessionService media, GlobalMouseHook mouseHook)
     {
         InitializeComponent();
         _settings = settings;
         _audio = audio;
+        _media = media;
         _mouseHook = mouseHook;
 
         // Cover primary screen
@@ -40,7 +42,7 @@ public partial class OverlayWindow : Window
         Width = SystemParameters.PrimaryScreenWidth;
         Height = SystemParameters.PrimaryScreenHeight;
 
-        _surface = new OverlaySurface(_settings, _audio);
+        _surface = new OverlaySurface(_settings, _audio, _media);
         RootGrid.Children.Add(_surface);
 
         _mouseHook.MouseClicked += OnGlobalMouseClicked;
@@ -160,10 +162,12 @@ public partial class OverlayWindow : Window
     {
         private readonly AppSettings _settings;
         private readonly WasapiAudioVisualizer _audio;
+        private readonly WindowsMediaSessionService _media;
         private readonly ParticleEngine _particles = new();
         private readonly CursorFxEngine _cursorFx = new();
         private readonly AudioVisualizerRenderer _visualizer = new();
         private readonly DesktopPetEngine _pet = new();
+        private readonly MediaCardRenderer _mediaCard = new();
 
         private Point _lastCursor;
         private double _workBottom;
@@ -171,10 +175,11 @@ public partial class OverlayWindow : Window
 
         public bool HasVisibleContent => !_suspended;
 
-        public OverlaySurface(AppSettings settings, WasapiAudioVisualizer audio)
+        public OverlaySurface(AppSettings settings, WasapiAudioVisualizer audio, WindowsMediaSessionService media)
         {
             _settings = settings;
             _audio = audio;
+            _media = media;
             IsHitTestVisible = false;
             // Hardware linear GPU sampling — silky smooth at 144Hz+ with crisp quality
             RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.Linear);
@@ -201,10 +206,13 @@ public partial class OverlayWindow : Window
             Vector cursorVel = (cursor - _lastCursor) / dt;
             _lastCursor = cursor;
 
+            _mediaCard.Update(dt, _media, _settings);
+            double mediaRight = _mediaCard.IsVisible ? _mediaCard.GetCardRect(workBottom, _settings).Right : 0;
+
             _particles.Update(dt, width, height, cursor, cursorVel, _settings);
             _cursorFx.Update(dt, cursor, _settings);
             _visualizer.Update(dt, _audio);
-            _pet.Update(dt, width, workBottom, cursor, _audio.BassEnergy, _settings);
+            _pet.Update(dt, width, workBottom, cursor, _audio.BassEnergy, _settings, mediaRight);
 
             InvalidateVisual();
         }
@@ -215,9 +223,11 @@ public partial class OverlayWindow : Window
 
             double w = ActualWidth > 0 ? ActualWidth : SystemParameters.PrimaryScreenWidth;
             double baseline = _workBottom > 0 ? _workBottom : SystemParameters.WorkArea.Bottom;
+            double mediaRight = _mediaCard.IsVisible ? _mediaCard.GetCardRect(baseline, _settings).Right : 0;
 
             _particles.Render(dc, _settings);
-            _visualizer.Render(dc, w, baseline, _settings, _audio.IsAudioActive);
+            _visualizer.Render(dc, w, baseline, _settings, _audio.IsAudioActive, mediaRight);
+            _mediaCard.Render(dc, baseline, _audio.BassEnergy, _settings);
             _pet.Render(dc, baseline, _settings);
             _cursorFx.Render(dc, _settings);
         }

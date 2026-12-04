@@ -124,6 +124,12 @@ public class AppSettings
     public bool PetDanceToMusic { get; set; } = true;
     public string CustomPetGifPath { get; set; } = "";
 
+    // Now-Playing Media Card (YouTube / Spotify / Windows Media)
+    public bool MediaCardEnabled { get; set; } = true;
+    public double MediaCardWidth { get; set; } = 210.0; // 140 - 340 px
+    public double MediaCardOpacity { get; set; } = 0.92; // 0.35 - 1.0
+    public bool MediaCardHideWhenPaused { get; set; } = false;
+
     private static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "LivelyDesk",

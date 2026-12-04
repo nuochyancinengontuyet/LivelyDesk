@@ -36,7 +36,7 @@ public sealed class AudioVisualizerRenderer
         }
     }
 
-    public void Render(DrawingContext dc, double width, double baselineY, AppSettings settings, bool isAudioActive)
+    public void Render(DrawingContext dc, double width, double baselineY, AppSettings settings, bool isAudioActive, double mediaCardRightEdge = 0)
     {
         if (!settings.VisualizerEnabled) return;
 
@@ -54,10 +54,23 @@ public sealed class AudioVisualizerRenderer
         switch (settings.DockRegion)
         {
             case DockRegion.BottomLeft:
-                startX = 14.0;
-                totalWidth = Math.Max(140.0, width * Math.Clamp(settings.LeftZoneWidthPercent, 0.12, 0.48));
-                displayCount = 28;
+            {
+                double zoneRight = Math.Max(220.0, width * Math.Clamp(settings.LeftZoneWidthPercent, 0.12, 0.48));
+                if (mediaCardRightEdge > 20 && zoneRight - (mediaCardRightEdge + 8) >= 95)
+                {
+                    // Place visualizer neatly right beside the Now-Playing Media Card!
+                    startX = mediaCardRightEdge + 8.0;
+                    totalWidth = zoneRight - startX;
+                    displayCount = Math.Clamp((int)(totalWidth / 9.5), 14, 28);
+                }
+                else
+                {
+                    startX = 14.0;
+                    totalWidth = Math.Max(140.0, zoneRight - 14.0);
+                    displayCount = 28;
+                }
                 break;
+            }
             case DockRegion.FullWidth:
                 startX = 14.0;
                 totalWidth = Math.Max(200.0, width - 28.0);

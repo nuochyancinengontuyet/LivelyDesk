@@ -13,6 +13,7 @@ public partial class App : System.Windows.Application
     private Mutex? _singleInstanceMutex;
     private AppSettings _settings = null!;
     private WasapiAudioVisualizer _audio = null!;
+    private WindowsMediaSessionService _media = null!;
     private GlobalMouseHook _mouseHook = null!;
     private OverlayWindow _overlay = null!;
     private ControlPanelWindow _controlPanel = null!;
@@ -58,10 +59,13 @@ public partial class App : System.Windows.Application
             _audio = new WasapiAudioVisualizer();
             _audio.Start();
 
+            _media = new WindowsMediaSessionService();
+            _media.Start();
+
             _mouseHook = new GlobalMouseHook();
             try { _mouseHook.Start(); } catch { }
 
-            _overlay = new OverlayWindow(_settings, _audio, _mouseHook);
+            _overlay = new OverlayWindow(_settings, _audio, _media, _mouseHook);
             _overlay.Show();
 
             _controlPanel = new ControlPanelWindow(_settings, ExitApp, () => (_overlay.CurrentFps, _overlay.RenderTier));
@@ -159,6 +163,9 @@ public partial class App : System.Windows.Application
         var togglePet = new WinForms.ToolStripMenuItem("🐾 Bật/Tắt Thú cưng") { CheckOnClick = true, Checked = _settings.PetEnabled };
         togglePet.Click += (_, _) => { _settings.PetEnabled = togglePet.Checked; _settings.Save(); _controlPanel.SyncFromSettings(); };
 
+        var toggleMedia = new WinForms.ToolStripMenuItem("🎧 Bật/Tắt Thẻ nhạc đang phát") { CheckOnClick = true, Checked = _settings.MediaCardEnabled };
+        toggleMedia.Click += (_, _) => { _settings.MediaCardEnabled = toggleMedia.Checked; _settings.Save(); _controlPanel.SyncFromSettings(); };
+
         var togglePause = new WinForms.ToolStripMenuItem("⏸️ Tạm dừng tất cả") { CheckOnClick = true, Checked = _settings.IsPaused };
         togglePause.Click += (_, _) => { _settings.IsPaused = togglePause.Checked; _settings.Save(); _controlPanel.SyncFromSettings(); };
 
@@ -168,6 +175,7 @@ public partial class App : System.Windows.Application
             toggleCursor.Checked = _settings.CursorFxEnabled;
             toggleVis.Checked = _settings.VisualizerEnabled;
             togglePet.Checked = _settings.PetEnabled;
+            toggleMedia.Checked = _settings.MediaCardEnabled;
             togglePause.Checked = _settings.IsPaused;
         };
 
@@ -175,6 +183,7 @@ public partial class App : System.Windows.Application
         menu.Items.Add(toggleCursor);
         menu.Items.Add(toggleVis);
         menu.Items.Add(togglePet);
+        menu.Items.Add(toggleMedia);
         menu.Items.Add(new WinForms.ToolStripSeparator());
         menu.Items.Add(togglePause);
         menu.Items.Add("❌ Thoát LivelyDesk", null, (_, _) => ExitApp());
@@ -196,6 +205,7 @@ public partial class App : System.Windows.Application
         _trayIcon.Visible = false;
         _trayIcon.Dispose();
         _mouseHook.Dispose();
+        _media.Dispose();
         _audio.Dispose();
         _overlay.Close();
         _singleInstanceMutex?.ReleaseMutex();

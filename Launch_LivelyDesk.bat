@@ -1,8 +1,8 @@
 @echo off
 set "EXE_PATH=%~dp0LivelyDesk.exe"
-if not exist "%EXE_PATH%" set "EXE_PATH=%~dp0app_cursorfx\LivelyDesk.exe"
+if not exist "%EXE_PATH%" set "EXE_PATH=%~dp0app_media\LivelyDesk.exe"
+if not exist "%EXE_PATH%" set "EXE_PATH=%~dp0bin\Release\net11.0-windows10.0.19041.0\LivelyDesk.exe"
 if not exist "%EXE_PATH%" set "EXE_PATH=%~dp0bin\Release\net11.0-windows\LivelyDesk.exe"
-if not exist "%EXE_PATH%" set "EXE_PATH=%~dp0bin\Release\net8.0-windows\LivelyDesk.exe"
 if not exist "%EXE_PATH%" (
     echo Khong tim thay LivelyDesk.exe! Hay tai ban Release hoac chay: dotnet build -c Release
     pause

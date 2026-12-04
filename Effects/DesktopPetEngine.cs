@@ -200,7 +200,7 @@ public sealed class DesktopPetEngine
         }
     }
 
-    public void Update(double dt, double width, double groundY, Point cursor, float bassEnergy, AppSettings settings)
+    public void Update(double dt, double width, double groundY, Point cursor, float bassEnergy, AppSettings settings, double mediaCardRightEdge = 0)
     {
         if (!settings.PetEnabled) return;
 
@@ -354,11 +354,15 @@ public sealed class DesktopPetEngine
             }
         }
 
-        // Horizontal patrol bounds based on DockRegion
-        double petMargin = 38 * settings.PetScale;
-        double minX = settings.DockRegion == DockRegion.BottomLeft ? 12 + petMargin : petMargin;
+        // Horizontal patrol bounds based on DockRegion (respects Now-Playing Media Card on far left!)
+        double petMargin = 34 * settings.PetScale;
+        double leftEdge = settings.DockRegion == DockRegion.BottomLeft && mediaCardRightEdge > 20
+            ? mediaCardRightEdge + petMargin * 0.65
+            : 12 + petMargin;
+        double minX = settings.DockRegion == DockRegion.BottomLeft ? leftEdge : petMargin;
+        double zoneRight = 14 + width * Math.Clamp(settings.LeftZoneWidthPercent, 0.12, 0.48);
         double maxX = settings.DockRegion == DockRegion.BottomLeft
-            ? Math.Max(minX + 60, 14 + width * Math.Clamp(settings.LeftZoneWidthPercent, 0.12, 0.48) - petMargin)
+            ? Math.Max(minX + 75, zoneRight - petMargin)
             : width - petMargin;
 
         if (_x < minX) { _x = minX; _facing = 1; }

@@ -31,10 +31,11 @@
 - **5 kiểu hiệu ứng khi Click chuột**: 🌊 *Sóng gợn + tia sáng*, 🎆 *Pháo hoa mini*, 💖 *Bắn tim & sao*, ⚡ *Xung điện lục giác*, hoặc tắt.
 - **5 bảng màu riêng** (Theo Preset, Cầu vồng RGB, Hồng Sakura, Cyan–Tím Neon, Vàng Kim) + công tắc **💫 Vòng sáng hào quang quanh trỏ chuột**.
 
-### 🎵 3. Sóng nhạc theo âm thanh Windows (WASAPI Loopback Visualizer)
-- Bắt trực tiếp âm thanh hệ thống (Spotify, YouTube, game...) không cần cài driver ảo.
-- 3 kiểu hiển thị: **Thanh Neon** (có đỉnh rơi), **Sóng gương (Mirror Wave)**, **Hạt nổi (Floating Dots)** + 3 chế độ màu.
-- Đặt gọn ở **góc trái Taskbar** (tùy chỉnh độ rộng `12%–45%`, chiều cao và độ lệch Y) hoặc giữa / toàn màn hình.
+### 🎵 3. Sóng nhạc & Thẻ nền nhạc đang phát (YouTube / Spotify Now-Playing)
+- **Thẻ nền nhạc góc trái Taskbar**: Tự động lấy **tên video/bài hát, tên kênh/ca sĩ và ảnh thumbnail thật** từ YouTube (Chrome, Edge, Brave, Firefox), Spotify, YouTube Music, VLC... thông qua Windows Media Session (SMTC).
+  - Làm mờ nền thumbnail mượt mà ngay phía sau chữ, viền phát sáng tự đổi theo **màu chủ đạo của thumbnail** và nhấp nháy theo nhịp bass!
+  - Tự động **cuộn chữ ngang mượt 144Hz** khi tên bài/video dài, tự căn lề để Chimera và sóng nhạc đứng gọn ngay bên cạnh.
+- **Sóng nhạc WASAPI Loopback**: Bắt trực tiếp âm thanh hệ thống không cần driver ảo, 3 kiểu hiển thị (**Thanh Neon**, **Sóng gương**, **Hạt nổi**) + 3 chế độ màu.
 
 ### 🌸 4. Hạt phủ màn hình xuyên chuột (Ambient Particles)
 - 5 chế độ: **Hoa anh đào (Sakura)**, **Tuyết rơi (Snow)**, **Đom đóm (Fireflies)**, **Mưa sao băng (Shooting Stars)**, **Bong bóng Neon (Neon Bubbles)**.

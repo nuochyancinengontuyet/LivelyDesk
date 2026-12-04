@@ -72,6 +72,11 @@ public partial class ControlPanelWindow : Window
             ChkPetFollow.IsChecked = _settings.PetFollowCursor;
             ChkPetDance.IsChecked = _settings.PetDanceToMusic;
 
+            ChkMediaCard.IsChecked = _settings.MediaCardEnabled;
+            SldMediaCardWidth.Value = _settings.MediaCardWidth;
+            SldMediaCardOpacity.Value = _settings.MediaCardOpacity;
+            ChkMediaHidePaused.IsChecked = _settings.MediaCardHideWhenPaused;
+
             ChkPauseFullscreen.IsChecked = _settings.PauseOnFullscreen;
             ChkDedicatedGpu.IsChecked = _settings.UseDedicatedGpu;
             ChkStartWindows.IsChecked = _settings.StartWithWindows;
@@ -96,6 +101,8 @@ public partial class ControlPanelWindow : Window
         TxtVerticalOffset.Text = $"{(int)_settings.VerticalOffset} px";
         TxtPetScale.Text = $"{_settings.PetScale:F1}x";
         TxtPetSpeed.Text = $"{_settings.PetSpeed:F1}x";
+        TxtMediaCardWidth.Text = $"{(int)_settings.MediaCardWidth} px";
+        TxtMediaCardOpacity.Text = $"{(int)(_settings.MediaCardOpacity * 100)}%";
     }
 
     private static void SelectComboByTag(System.Windows.Controls.ComboBox combo, string tag)
@@ -153,6 +160,11 @@ public partial class ControlPanelWindow : Window
         _settings.PetSpeed = SldPetSpeed.Value;
         _settings.PetFollowCursor = ChkPetFollow.IsChecked == true;
         _settings.PetDanceToMusic = ChkPetDance.IsChecked == true;
+
+        _settings.MediaCardEnabled = ChkMediaCard.IsChecked == true;
+        _settings.MediaCardWidth = SldMediaCardWidth.Value;
+        _settings.MediaCardOpacity = SldMediaCardOpacity.Value;
+        _settings.MediaCardHideWhenPaused = ChkMediaHidePaused.IsChecked == true;
 
         _settings.PauseOnFullscreen = ChkPauseFullscreen.IsChecked == true;
 
