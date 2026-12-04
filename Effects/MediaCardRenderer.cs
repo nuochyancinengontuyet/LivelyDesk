@@ -21,6 +21,8 @@ public sealed class MediaCardRenderer
     private double _marqueePause = 1.8;
     private string _lastTitle = "";
     private double _time;
+    private double _discAngle;
+    private double _discAngularVel;
 
     private MediaTrackInfo _cachedTrack = new();
     private FormattedText? _titleFt;
@@ -82,10 +84,16 @@ public sealed class MediaCardRenderer
             _marqueePause = 1.8;
         }
 
+        // Smooth 144Hz vinyl turntable physics (spins smoothly when playing, coasts to gentle stop when paused!)
+        double targetVel = track.IsPlaying ? 46.0 : 0.0; // degrees/sec — relaxed classic turntable rotation
+        double spinLerp = 1.0 - Math.Exp(-dt * 4.5);
+        _discAngularVel += (targetVel - _discAngularVel) * spinLerp;
+        _discAngle = (_discAngle + _discAngularVel * dt) % 360.0;
+
         if (shouldShow && _titleFt != null)
         {
             double cardW = GetCardRect(screenWidth, 1080, settings).Width;
-            double textAvailW = Math.Max(80.0, cardW * 0.62 - 28.0);
+            double textAvailW = Math.Max(70.0, cardW * 0.65 - 56.0);
             if (_titleFt.Width > textAvailW)
             {
                 if (_marqueePause > 0)
@@ -184,23 +192,59 @@ public sealed class MediaCardRenderer
         RebuildTextIfNeeded(track);
         Rect rect = GetCardRect(screenWidth, baselineY, settings);
 
-        dc.PushOpacity(Math.Min(1.0, _fadeAlpha * 1.18));
+        dc.PushOpacity(Math.Min(1.0, _fadeAlpha * 1.25));
 
         double textLeft = rect.X + 12.0;
-        if (track.IsPlaying)
-        {
-            for (int b = 0; b < 3; b++)
-            {
-                double bh = 3.5 + (0.5 + 0.5 * Math.Sin(_time * 9.0 + b * 1.9)) * (6.0 + bassEnergy * 5.0);
-                bh = Math.Min(13.0, bh);
-                dc.DrawRoundedRectangle(RenderCache.Brush(Colors.White, 0.94), null,
-                    new Rect(rect.X + 10.0 + b * 3.8, rect.Y + 30.0 - bh, 2.2, bh), 1, 1);
-            }
-            textLeft = rect.X + 26.0;
-        }
 
-        // Keep text cleanly on the left 62% of the unified strip so it stays super readable alongside the pet
-        double textW = Math.Max(80.0, rect.Width * 0.62 - (textLeft - rect.X));
+        // Spinning Vinyl / CD Disc with razor-sharp YouTube thumbnail in the center!
+        BitmapSource? sqArt = track.SquareThumb ?? track.CoverArt;
+        const double discR = 20.5;
+        const double artR = 14.2;
+        Point discCenter = new(rect.X + 6.0 + discR, rect.Y + rect.Height * 0.5);
+
+        // Soft ambient drop shadow behind vinyl disc
+        dc.DrawEllipse(RenderCache.Brush(Colors.Black, 0.42), null,
+            new Point(discCenter.X + 1.0, discCenter.Y + 1.5), discR, discR);
+
+        // Rotate vinyl + center YouTube artwork smoothly around exact disc center
+        dc.PushTransform(new RotateTransform(_discAngle, discCenter.X, discCenter.Y));
+
+        // 1. Sleek dark vinyl platter + subtle concentric record grooves
+        dc.DrawEllipse(RenderCache.Brush(Color.FromRgb(20, 22, 30), 0.96),
+            RenderCache.Pen(Colors.White, 0.20, 0.9), discCenter, discR, discR);
+        dc.DrawEllipse(null, RenderCache.Pen(Colors.White, 0.10, 0.7), discCenter, discR - 2.2, discR - 2.2);
+        dc.DrawEllipse(null, RenderCache.Pen(Colors.White, 0.08, 0.7), discCenter, discR - 4.4, discR - 4.4);
+
+        // 2. Razor-sharp circular YouTube thumbnail label right in the center of the disc!
+        var artClip = new EllipseGeometry(discCenter, artR, artR);
+        artClip.Freeze();
+        dc.PushClip(artClip);
+        if (sqArt != null)
+        {
+            dc.DrawImage(sqArt, new Rect(discCenter.X - artR, discCenter.Y - artR, artR * 2, artR * 2));
+        }
+        else
+        {
+            dc.DrawEllipse(RenderCache.Brush(track.DominantColor, 0.85), null, discCenter, artR, artR);
+        }
+        dc.Pop(); // pop artClip
+
+        // Crisp subtle inner ring around label art
+        dc.DrawEllipse(null, RenderCache.Pen(Colors.White, 0.28, 0.8), discCenter, artR, artR);
+
+        dc.Pop(); // pop RotateTransform
+
+        // 3. Static diagonal glossy vinyl light sheen (stays fixed while disc spins underneath!)
+        DrawVinylSheen(dc, discCenter, discR - 2.0);
+
+        // 4. Tiny classic vinyl center spindle hole
+        dc.DrawEllipse(RenderCache.Brush(Color.FromRgb(18, 20, 28), 0.96),
+            RenderCache.Pen(Colors.White, 0.55, 0.9), discCenter, 2.7, 2.7);
+
+        textLeft = discCenter.X + discR + 9.0;
+
+        // Keep text cleanly on the left side of the unified strip right beside the spinning vinyl disc
+        double textW = Math.Max(70.0, rect.Width * 0.68 - (textLeft - rect.X));
         var textClip = new RectangleGeometry(new Rect(textLeft, rect.Y + 4, textW, rect.Height - 8));
         textClip.Freeze();
         dc.PushClip(textClip);
@@ -235,6 +279,19 @@ public sealed class MediaCardRenderer
 
         dc.Pop(); // textClip
         dc.Pop(); // text opacity
+    }
+
+    private static void DrawVinylSheen(DrawingContext dc, Point center, double r)
+    {
+        // Soft glossy highlight arcs at top-left & bottom-right of the spinning vinyl grooves
+        var sheenPen = RenderCache.Pen(Colors.White, 0.22, 2.2, true);
+        Point p1 = new(center.X - r * 0.72, center.Y - r * 0.56);
+        Point p2 = new(center.X - r * 0.34, center.Y - r * 0.84);
+        dc.DrawLine(sheenPen, p1, p2);
+
+        Point p3 = new(center.X + r * 0.36, center.Y + r * 0.82);
+        Point p4 = new(center.X + r * 0.72, center.Y + r * 0.54);
+        dc.DrawLine(sheenPen, p3, p4);
     }
 
     private void RebuildTextIfNeeded(MediaTrackInfo track)

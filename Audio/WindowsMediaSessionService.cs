@@ -16,6 +16,7 @@ public sealed class MediaTrackInfo
     public bool IsPlaying { get; init; }
     public bool HasSession { get; init; }
     public BitmapSource? CoverArt { get; init; }
+    public BitmapSource? SquareThumb { get; init; }
     public BitmapSource? BlurredBackdrop { get; init; }
     public Color DominantColor { get; init; } = Color.FromRgb(255, 110, 165);
 }
@@ -31,7 +32,7 @@ public sealed class WindowsMediaSessionService : IDisposable
     private static readonly Regex VideoIdRegex = new("\"videoId\":\"([a-zA-Z0-9_-]{11})\"", RegexOptions.Compiled);
 
     private readonly object _lock = new();
-    private readonly Dictionary<string, (BitmapSource? art, Color dominant)> _ytThumbCache = new();
+    private readonly Dictionary<string, (BitmapSource? art, BitmapSource? square, Color dominant)> _ytThumbCache = new();
     private readonly HashSet<string> _ytFetchInFlight = new();
 
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
@@ -191,6 +192,7 @@ public sealed class WindowsMediaSessionService : IDisposable
             string trackKey = $"{title}|{artist}|{sourceApp}";
             bool trackChanged;
             BitmapSource? coverArt;
+            BitmapSource? squareThumb;
             Color dominantColor;
             long prevSig;
             bool alreadyHasReal;
@@ -199,6 +201,7 @@ public sealed class WindowsMediaSessionService : IDisposable
             {
                 trackChanged = trackKey != _lastTrackKey;
                 coverArt = trackChanged ? null : _current.CoverArt;
+                squareThumb = trackChanged ? null : _current.SquareThumb;
                 dominantColor = trackChanged ? Color.FromRgb(255, 110, 165) : _current.DominantColor;
                 prevSig = trackChanged ? 0 : _lastThumbSignature;
                 alreadyHasReal = !trackChanged && _hasRealArtwork;
@@ -218,6 +221,7 @@ public sealed class WindowsMediaSessionService : IDisposable
                     if (decoded.art != null && !decoded.isBrowserLogo)
                     {
                         coverArt = decoded.art;
+                        squareThumb = decoded.square;
                         dominantColor = decoded.dominant;
                         gotRealFromSmtc = true;
                     }
@@ -235,6 +239,7 @@ public sealed class WindowsMediaSessionService : IDisposable
                     if (_ytThumbCache.TryGetValue(trackKey, out var cached) && cached.art != null)
                     {
                         coverArt = cached.art;
+                        squareThumb = cached.square;
                         dominantColor = cached.dominant;
                         gotRealFromSmtc = true;
                         foundCached = true;
@@ -260,6 +265,7 @@ public sealed class WindowsMediaSessionService : IDisposable
                     IsPlaying = isPlaying,
                     HasSession = true,
                     CoverArt = coverArt,
+                    SquareThumb = squareThumb,
                     BlurredBackdrop = coverArt,
                     DominantColor = dominantColor
                 };
@@ -321,7 +327,7 @@ public sealed class WindowsMediaSessionService : IDisposable
                 lock (_lock)
                 {
                     if (_ytThumbCache.Count > 40) _ytThumbCache.Clear();
-                    _ytThumbCache[trackKey] = (decoded.art, decoded.dominant);
+                    _ytThumbCache[trackKey] = (decoded.art, decoded.square, decoded.dominant);
 
                     // Update active track immediately if still playing the same song!
                     if (_lastTrackKey == trackKey)
@@ -335,6 +341,7 @@ public sealed class WindowsMediaSessionService : IDisposable
                             IsPlaying = _current.IsPlaying,
                             HasSession = _current.HasSession,
                             CoverArt = decoded.art,
+                            SquareThumb = decoded.square,
                             BlurredBackdrop = decoded.art,
                             DominantColor = decoded.dominant
                         };
@@ -403,7 +410,7 @@ public sealed class WindowsMediaSessionService : IDisposable
         }
     }
 
-    private static (BitmapSource? art, Color dominant, bool isBrowserLogo) DecodeArtwork(byte[] imgBytes)
+    private static (BitmapSource? art, BitmapSource? square, Color dominant, bool isBrowserLogo) DecodeArtwork(byte[] imgBytes)
     {
         try
         {
@@ -412,7 +419,7 @@ public sealed class WindowsMediaSessionService : IDisposable
             rawBmp.BeginInit();
             rawBmp.StreamSource = mem;
             rawBmp.CacheOption = BitmapCacheOption.OnLoad;
-            rawBmp.DecodePixelWidth = 480;
+            rawBmp.DecodePixelWidth = 640; // High-resolution decode for ultra-sharp square cover & backdrop
             rawBmp.EndInit();
             rawBmp.Freeze();
 
@@ -428,17 +435,92 @@ public sealed class WindowsMediaSessionService : IDisposable
             bool isBrowserLogo = DetectBrowserLogo(pixels, w, h, stride);
             if (isBrowserLogo)
             {
-                return (null, Color.FromRgb(255, 105, 165), true);
+                return (null, null, Color.FromRgb(255, 105, 165), true);
             }
 
-            BitmapSource cleanFullArt = TrimBlackLetterbox(formatted, pixels, w, h, stride);
+            var (cleanFullArt, cleanPixels, cw, ch) = TrimBlackLetterbox(formatted, pixels, w, h, stride);
+            BitmapSource crispSquare = CreateCrispSquareThumbnail(cleanPixels, cw, ch, targetSize: 96);
             Color dominant = ExtractVibrantColor(pixels, w, h, stride);
-            return (cleanFullArt, dominant, false);
+            return (cleanFullArt, crispSquare, dominant, false);
         }
         catch
         {
-            return (null, Color.FromRgb(255, 105, 165), false);
+            return (null, null, Color.FromRgb(255, 105, 165), false);
         }
+    }
+
+    private static BitmapSource CreateCrispSquareThumbnail(byte[] pixels, int w, int h, int targetSize)
+    {
+        // Exact area-averaging downscale + subtle sharpening -> razor-sharp 40x40 square cover on any DPI!
+        int side = Math.Min(w, h);
+        int cropX = (w - side) / 2;
+        int cropY = (h - side) / 2;
+        int srcStride = w * 4;
+
+        byte[] dst = new byte[targetSize * targetSize * 4];
+        int dstStride = targetSize * 4;
+        double scale = (double)side / targetSize;
+
+        for (int dy = 0; dy < targetSize; dy++)
+        {
+            double sy0 = cropY + dy * scale;
+            double sy1 = cropY + (dy + 1) * scale;
+            int iy0 = Math.Clamp((int)Math.Floor(sy0), 0, h - 1);
+            int iy1 = Math.Clamp((int)Math.Ceiling(sy1), iy0 + 1, h);
+
+            for (int dx = 0; dx < targetSize; dx++)
+            {
+                double sx0 = cropX + dx * scale;
+                double sx1 = cropX + (dx + 1) * scale;
+                int ix0 = Math.Clamp((int)Math.Floor(sx0), 0, w - 1);
+                int ix1 = Math.Clamp((int)Math.Ceiling(sx1), ix0 + 1, w);
+
+                double bSum = 0, gSum = 0, rSum = 0, cnt = 0;
+                for (int sy = iy0; sy < iy1; sy++)
+                {
+                    int row = sy * srcStride;
+                    for (int sx = ix0; sx < ix1; sx++)
+                    {
+                        int idx = row + sx * 4;
+                        bSum += pixels[idx];
+                        gSum += pixels[idx + 1];
+                        rSum += pixels[idx + 2];
+                        cnt += 1.0;
+                    }
+                }
+
+                int dIdx = dy * dstStride + dx * 4;
+                dst[dIdx] = (byte)Math.Clamp((int)(bSum / cnt), 0, 255);
+                dst[dIdx + 1] = (byte)Math.Clamp((int)(gSum / cnt), 0, 255);
+                dst[dIdx + 2] = (byte)Math.Clamp((int)(rSum / cnt), 0, 255);
+                dst[dIdx + 3] = 255;
+            }
+        }
+
+        // Gentle unsharp-mask pass (amount 0.35) so tiny 40x40 thumbnail looks razor-crisp ("nét căng")!
+        byte[] sharp = (byte[])dst.Clone();
+        const double amount = 0.35;
+        for (int y = 1; y < targetSize - 1; y++)
+        {
+            for (int x = 1; x < targetSize - 1; x++)
+            {
+                int i = y * dstStride + x * 4;
+                int u = (y - 1) * dstStride + x * 4;
+                int d = (y + 1) * dstStride + x * 4;
+                int l = y * dstStride + (x - 1) * 4;
+                int r = y * dstStride + (x + 1) * 4;
+                for (int c = 0; c < 3; c++)
+                {
+                    double blur = (dst[u + c] + dst[d + c] + dst[l + c] + dst[r + c]) * 0.25;
+                    double v = dst[i + c] + (dst[i + c] - blur) * amount;
+                    sharp[i + c] = (byte)Math.Clamp((int)Math.Round(v), 0, 255);
+                }
+            }
+        }
+
+        var wb = BitmapSource.Create(targetSize, targetSize, 96, 96, PixelFormats.Bgra32, null, sharp, dstStride);
+        wb.Freeze();
+        return wb;
     }
 
     private static bool DetectBrowserLogo(byte[] pixels, int w, int h, int stride)
@@ -487,7 +569,8 @@ public sealed class WindowsMediaSessionService : IDisposable
         return false;
     }
 
-    private static BitmapSource TrimBlackLetterbox(FormatConvertedBitmap src, byte[] pixels, int w, int h, int stride)
+    private static (BitmapSource bmp, byte[] pixels, int w, int h) TrimBlackLetterbox(
+        FormatConvertedBitmap src, byte[] pixels, int w, int h, int stride)
     {
         int top = 0;
         int bottom = h - 1;
@@ -496,11 +579,14 @@ public sealed class WindowsMediaSessionService : IDisposable
 
         int cleanH = Math.Max(24, bottom - top + 1);
         if (top == 0 && cleanH == h)
-            return src;
+            return (src, pixels, w, h);
 
         var cropped = new CroppedBitmap(src, new System.Windows.Int32Rect(0, top, w, cleanH));
         cropped.Freeze();
-        return cropped;
+
+        byte[] cleanPixels = new byte[cleanH * stride];
+        System.Buffer.BlockCopy(pixels, top * stride, cleanPixels, 0, cleanPixels.Length);
+        return (cropped, cleanPixels, w, cleanH);
     }
 
     private static bool IsDarkRow(byte[] pixels, int y, int w, int stride)
