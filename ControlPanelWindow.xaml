@@ -269,16 +269,16 @@
                                 </Grid>
 
                                 <DockPanel Margin="0,0,0,6">
-                                    <TextBlock Text="Chiều rộng thẻ nhạc góc trái" Foreground="{StaticResource TextMuted}" FontSize="12" />
+                                    <TextBlock Text="Chiều rộng nền nhạc góc trái" Foreground="{StaticResource TextMuted}" FontSize="12" />
                                     <TextBlock x:Name="TxtMediaCardWidth" HorizontalAlignment="Right" FontSize="12" />
                                 </DockPanel>
-                                <Slider x:Name="SldMediaCardWidth" Minimum="140" Maximum="340" ValueChanged="SettingChanged" Margin="0,0,0,8" />
+                                <Slider x:Name="SldMediaCardWidth" Minimum="140" Maximum="380" ValueChanged="SettingChanged" Margin="0,0,0,8" />
 
                                 <DockPanel Margin="0,0,0,6">
-                                    <TextBlock Text="Độ rõ thẻ nhạc (Opacity)" Foreground="{StaticResource TextMuted}" FontSize="12" />
+                                    <TextBlock Text="Độ trong suốt nền nhạc (Opacity)" Foreground="{StaticResource TextMuted}" FontSize="12" />
                                     <TextBlock x:Name="TxtMediaCardOpacity" HorizontalAlignment="Right" FontSize="12" />
                                 </DockPanel>
-                                <Slider x:Name="SldMediaCardOpacity" Minimum="0.35" Maximum="1.0" ValueChanged="SettingChanged" Margin="0,0,0,8" />
+                                <Slider x:Name="SldMediaCardOpacity" Minimum="0.20" Maximum="1.0" ValueChanged="SettingChanged" Margin="0,0,0,8" />
 
                                 <CheckBox x:Name="ChkMediaHidePaused" Content="Tự ẩn thẻ khi tạm dừng nhạc"
                                           Style="{StaticResource ToggleCheckBox}"

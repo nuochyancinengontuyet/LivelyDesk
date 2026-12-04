@@ -246,11 +246,11 @@ public sealed class WindowsMediaSessionService : IDisposable
             rawBmp.BeginInit();
             rawBmp.StreamSource = mem;
             rawBmp.CacheOption = BitmapCacheOption.OnLoad;
-            rawBmp.DecodePixelWidth = 180; // Crisp yet super lightweight
+            rawBmp.DecodePixelWidth = 480; // Crisp full-resolution YouTube thumbnail / album cover
             rawBmp.EndInit();
             rawBmp.Freeze();
 
-            // Convert to Bgra32 for fast dominant-color extraction & velvety pre-blurred backdrop
+            // Convert to Bgra32 for clean letterbox trimming & dominant-color extraction
             var formatted = new FormatConvertedBitmap(rawBmp, PixelFormats.Bgra32, null, 0);
             formatted.Freeze();
 
@@ -260,37 +260,33 @@ public sealed class WindowsMediaSessionService : IDisposable
             byte[] pixels = new byte[h * stride];
             formatted.CopyPixels(pixels, stride, 0);
 
-            // 1. Center-crop square CoverArt (trims black YouTube 16:9 letterbox bars automatically!)
-            BitmapSource coverArt = CropCenterClean(formatted, pixels, w, h, stride);
+            // Keep the FULL crisp unblurred YouTube thumbnail (only trim dark letterbox bars)
+            BitmapSource cleanFullArt = TrimBlackLetterbox(formatted, pixels, w, h, stride);
 
-            // 2. Extract vibrant dominant accent color from the artwork
+            // Extract vibrant dominant accent color from the artwork
             Color dominant = ExtractVibrantColor(pixels, w, h, stride);
 
-            // 3. Create velvety pre-blurred ambient backdrop (downscaled + 3-pass box blur)
-            BitmapSource blurred = CreatePreBlurredBackdrop(formatted);
-
-            return (coverArt, blurred, dominant);
+            return (cleanFullArt, cleanFullArt, dominant);
         }
         catch
         {
-            return (null, null, Color.FromRgb(255, 110, 165));
+            return (null, null, Color.FromRgb(255, 105, 165));
         }
     }
 
-    private static BitmapSource CropCenterClean(FormatConvertedBitmap src, byte[] pixels, int w, int h, int stride)
+    private static BitmapSource TrimBlackLetterbox(FormatConvertedBitmap src, byte[] pixels, int w, int h, int stride)
     {
-        // Detect & trim dark horizontal letterbox bars (very common on YouTube 4:3/16:9 SMTC thumbnails)
+        // Trim only dark top/bottom letterbox bars while preserving full wide YouTube thumbnail!
         int top = 0;
         int bottom = h - 1;
         while (top < h / 4 && IsDarkRow(pixels, top, w, stride)) top++;
         while (bottom > h * 3 / 4 && IsDarkRow(pixels, bottom, w, stride)) bottom--;
 
-        int cleanH = Math.Max(16, bottom - top + 1);
-        int side = Math.Min(w, cleanH);
-        int x = Math.Max(0, (w - side) / 2);
-        int y = Math.Max(0, top + (cleanH - side) / 2);
+        int cleanH = Math.Max(24, bottom - top + 1);
+        if (top == 0 && cleanH == h)
+            return src;
 
-        var cropped = new CroppedBitmap(src, new System.Windows.Int32Rect(x, y, side, side));
+        var cropped = new CroppedBitmap(src, new System.Windows.Int32Rect(0, top, w, cleanH));
         cropped.Freeze();
         return cropped;
     }
