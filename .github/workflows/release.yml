@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.0.0)'
+        description: 'Release tag (e.g. v1.2.3)'
         required: false
-        default: 'v1.0.0'
+        default: 'v1.2.3'
 
 permissions:
   contents: write
@@ -24,22 +24,22 @@ jobs:
       - name: Check .NET SDK
         run: dotnet --info
 
-      - name: Publish Standalone Single-File Windows x64
+      - name: Publish Self-Contained Portable Windows x64 (WPF-safe)
         run: |
           dotnet publish LivelyDesk.csproj -c Release -r win-x64 `
             --self-contained true `
-            -p:PublishSingleFile=true `
-            -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:EnableCompressionInSingleFile=true `
-            -o publish_win_x64
+            -p:PublishSingleFile=false `
+            -p:PublishReadyToRun=false `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -o publish_win_x64/LivelyDesk_App
 
-      - name: Package Portable ZIP
+      - name: Package Clean Portable ZIP
         shell: pwsh
         run: |
           Copy-Item Launch_LivelyDesk.bat publish_win_x64/
           Copy-Item Stop_LivelyDesk.bat publish_win_x64/
           Copy-Item README.md publish_win_x64/
-          Remove-Item publish_win_x64/*.pdb -ErrorAction SilentlyContinue
           Compress-Archive -Path publish_win_x64/* -DestinationPath LivelyDesk-Portable-win-x64.zip -Force
 
       - name: Upload Build Artifact
@@ -54,12 +54,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = if ("${{ github.ref_name }}".StartsWith("v")) { "${{ github.ref_name }}" } else { "${{ github.event.inputs.tag }}" }
-          if (-not $tag) { $tag = "v1.0.0" }
+          if (-not $tag) { $tag = "v1.2.3" }
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag LivelyDesk-Portable-win-x64.zip --clobber
           } else {
             gh release create $tag LivelyDesk-Portable-win-x64.zip `
               --title "LivelyDesk $tag — Windows Desktop Live FX" `
-              --notes "Bản portable chạy ngay trên Windows 10/11 (đã đóng gói sẵn .NET, không cần cài thêm gì!). Giải nén và click đúp **Launch_LivelyDesk.bat** hoặc **LivelyDesk.exe**."
+              --notes "Bản portable chạy ngay trên Windows 10/11 (đã đóng gói sẵn .NET, không cần cài thêm gì!). Giải nén toàn bộ file ZIP rồi click đúp **Launch_LivelyDesk.bat**."
           }
