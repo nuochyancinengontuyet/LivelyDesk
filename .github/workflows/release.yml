@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.2.3)'
+        description: 'Release tag (e.g. v1.3.1)'
         required: false
-        default: 'v1.2.3'
+        default: 'v1.3.1'
 
 permissions:
   contents: write
@@ -28,7 +28,7 @@ jobs:
         shell: pwsh
         run: |
           $tag = if ("${{ github.ref_name }}".StartsWith("v")) { "${{ github.ref_name }}" } else { "${{ github.event.inputs.tag }}" }
-          if (-not $tag) { $tag = "v1.3.0" }
+          if (-not $tag) { $tag = "v1.3.1" }
           $ver = $tag.TrimStart('v', 'V')
           dotnet publish LivelyDesk.csproj -c Release -r win-x64 `
             --self-contained true `
@@ -47,11 +47,36 @@ jobs:
           Copy-Item README.md publish_win_x64/
           Compress-Archive -Path publish_win_x64/* -DestinationPath LivelyDesk-Portable-win-x64.zip -Force
 
-      - name: Upload Build Artifact
+      - name: Package Microsoft Store MSIX
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.ref_name }}".StartsWith("v")) { "${{ github.ref_name }}" } else { "${{ github.event.inputs.tag }}" }
+          if (-not $tag) { $tag = "v1.3.1" }
+          $ver3 = $tag.TrimStart('v', 'V')
+          $ver4 = "$ver3.0"
+
+          New-Item -ItemType Directory -Force msix_staging/Assets | Out-Null
+          Copy-Item publish_win_x64/LivelyDesk_App/* msix_staging/ -Recurse -Force
+          Copy-Item Packaging/Assets/*.png msix_staging/Assets/ -Force
+          $manifest = (Get-Content Packaging/AppxManifest.xml -Raw) -replace '(?<=\s)Version="[^"]+"', "Version=`"$ver4`""
+          Set-Content -Path msix_staging/AppxManifest.xml -Value $manifest -Encoding UTF8
+
+          $makeappx = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $makeappx) { throw "makeappx.exe not found!" }
+          Write-Host "Using makeappx:" $makeappx.FullName
+
+          $msixName = "LivelyTaskbar_${ver4}_x64.msix"
+          & $makeappx.FullName pack /d msix_staging /p $msixName /o
+          if ($LASTEXITCODE -ne 0) { throw "makeappx pack failed!" }
+          echo "MSIX_FILE=$msixName" >> $env:GITHUB_ENV
+
+      - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: LivelyDesk-Portable-win-x64
-          path: LivelyDesk-Portable-win-x64.zip
+          name: LivelyDesk-Release-Packages
+          path: |
+            LivelyDesk-Portable-win-x64.zip
+            ${{ env.MSIX_FILE }}
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
@@ -59,12 +84,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = if ("${{ github.ref_name }}".StartsWith("v")) { "${{ github.ref_name }}" } else { "${{ github.event.inputs.tag }}" }
-          if (-not $tag) { $tag = "v1.2.3" }
+          if (-not $tag) { $tag = "v1.3.1" }
+          $msix = $env:MSIX_FILE
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag LivelyDesk-Portable-win-x64.zip --clobber
+            gh release upload $tag LivelyDesk-Portable-win-x64.zip $msix --clobber
           } else {
-            gh release create $tag LivelyDesk-Portable-win-x64.zip `
-              --title "LivelyDesk $tag — Windows Desktop Live FX" `
-              --notes "Bản portable chạy ngay trên Windows 10/11 (đã đóng gói sẵn .NET, không cần cài thêm gì!). Giải nén toàn bộ file ZIP rồi click đúp **Launch_LivelyDesk.bat**."
+            gh release create $tag LivelyDesk-Portable-win-x64.zip $msix `
+              --title "LivelyDesk $tag — Portable + Microsoft Store MSIX" `
+              --notes "Bao gồm bản **Portable ZIP** (giải nén chạy ngay) và gói **MSIX** (`$msix`) chuẩn upload lên Microsoft Store."
           }
