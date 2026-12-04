@@ -1,6 +1,6 @@
 @echo off
 set "EXE_PATH=%~dp0LivelyDesk.exe"
-if not exist "%EXE_PATH%" set "EXE_PATH=%~dp0app_vinyl\LivelyDesk.exe"
+if not exist "%EXE_PATH%" set "EXE_PATH=%~dp0app_v122\LivelyDesk.exe"
 if not exist "%EXE_PATH%" set "EXE_PATH=%~dp0bin\Release\net11.0-windows10.0.19041.0\LivelyDesk.exe"
 if not exist "%EXE_PATH%" set "EXE_PATH=%~dp0bin\Release\net11.0-windows\LivelyDesk.exe"
 if not exist "%EXE_PATH%" (

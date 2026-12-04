@@ -81,53 +81,53 @@ public class AppSettings
     public bool PauseOnFullscreen { get; set; } = true;
     public bool StartWithWindows { get; set; } = false;
     public bool UseDedicatedGpu { get; set; } = true;
-    public string ActivePreset { get; set; } = "Sakura Chill";
-    public string AccentColorHex { get; set; } = "#FF85B3";
-    public string SecondaryColorHex { get; set; } = "#7CE8FF";
+    public string ActivePreset { get; set; } = "Firefly Forest";
+    public string AccentColorHex { get; set; } = "#C7F464";
+    public string SecondaryColorHex { get; set; } = "#FFD166";
 
-    // Ambient Particles
-    public bool ParticlesEnabled { get; set; } = true;
-    public ParticleMode ParticleMode { get; set; } = ParticleMode.Sakura;
-    public double ParticleDensity { get; set; } = 0.6; // 0.1 - 1.0
-    public double ParticleSpeed { get; set; } = 1.0;   // 0.3 - 2.0
-    public double ParticleOpacity { get; set; } = 0.85; // 0.2 - 1.0
+    // Ambient Particles (off by default for a clean desktop — toggle on anytime!)
+    public bool ParticlesEnabled { get; set; } = false;
+    public ParticleMode ParticleMode { get; set; } = ParticleMode.Fireflies;
+    public double ParticleDensity { get; set; } = 0.7;   // 0.1 - 1.0
+    public double ParticleSpeed { get; set; } = 0.8;     // 0.3 - 2.0
+    public double ParticleOpacity { get; set; } = 0.2;   // 0.2 - 1.0
 
-    // Cursor FX
-    public bool CursorFxEnabled { get; set; } = true;
-    public CursorTrailStyle CursorTrailStyle { get; set; } = CursorTrailStyle.Stardust;
+    // Cursor FX (off by default for a clean desktop — 10 custom modes available!)
+    public bool CursorFxEnabled { get; set; } = false;
+    public CursorTrailStyle CursorTrailStyle { get; set; } = CursorTrailStyle.NeonRibbon;
     public ClickFxStyle ClickFxStyle { get; set; } = ClickFxStyle.RippleBurst;
-    public CursorColorMode CursorColorMode { get; set; } = CursorColorMode.PresetAccent;
+    public CursorColorMode CursorColorMode { get; set; } = CursorColorMode.CyberCyan;
     public bool ClickRippleEnabled { get; set; } = true;
     public bool CursorGlowEnabled { get; set; } = false;
-    public double CursorFxIntensity { get; set; } = 0.85; // 0.2 - 1.5
+    public double CursorFxIntensity { get; set; } = 0.3; // 0.2 - 1.5
 
     // Audio Visualizer
     public bool VisualizerEnabled { get; set; } = true;
-    public VisualizerStyle VisualizerStyle { get; set; } = VisualizerStyle.NeonBars;
-    public VisualizerColorMode VisualizerColorMode { get; set; } = VisualizerColorMode.PresetAccent;
-    public double VisualizerSensitivity { get; set; } = 1.2; // 0.4 - 2.5
-    public double VisualizerHeight { get; set; } = 75.0;     // 30 - 180
+    public VisualizerStyle VisualizerStyle { get; set; } = VisualizerStyle.MirrorWave;
+    public VisualizerColorMode VisualizerColorMode { get; set; } = VisualizerColorMode.Rainbow;
+    public double VisualizerSensitivity { get; set; } = 2.5; // 0.4 - 2.5
+    public double VisualizerHeight { get; set; } = 29.3;     // 20 - 160
     public double VisualizerOpacity { get; set; } = 0.85;    // 0.2 - 1.0
 
     // Positioning (Taskbar overlay)
     public bool AnchorToScreenBottom { get; set; } = true;   // true = on taskbar (bottom edge), false = above taskbar
-    public double VerticalOffset { get; set; } = 0.0;        // -20 to +80 px fine tuning
+    public double VerticalOffset { get; set; } = -1.9;       // -20 to +80 px fine tuning
     public DockRegion DockRegion { get; set; } = DockRegion.BottomLeft;
-    public double LeftZoneWidthPercent { get; set; } = 0.27; // 0.12 - 0.45 of screen width
+    public double LeftZoneWidthPercent { get; set; } = 0.286; // 0.12 - 0.45 of screen width
 
     // Desktop Pet
     public bool PetEnabled { get; set; } = true;
-    public PetType PetType { get; set; } = PetType.Bubbles;
-    public double PetScale { get; set; } = 1.0; // 0.6 - 1.8
-    public double PetSpeed { get; set; } = 1.0; // 0.3 - 2.0 (1.0 = chill anime stroll)
+    public PetType PetType { get; set; } = PetType.Firebright;
+    public double PetScale { get; set; } = 0.83; // 0.6 - 1.8
+    public double PetSpeed { get; set; } = 0.3;  // 0.3 - 2.0 (chill relaxed stroll)
     public bool PetFollowCursor { get; set; } = true;
     public bool PetDanceToMusic { get; set; } = true;
     public string CustomPetGifPath { get; set; } = "";
 
     // Now-Playing Media Card (YouTube / Spotify / Windows Media)
     public bool MediaCardEnabled { get; set; } = true;
-    public double MediaCardWidth { get; set; } = 250.0; // 150 - 380 px
-    public double MediaCardOpacity { get; set; } = 0.78; // 0.25 - 1.0
+    public double MediaCardWidth { get; set; } = 169.0; // 140 - 380 px
+    public double MediaCardOpacity { get; set; } = 0.67; // 0.20 - 1.0
     public bool MediaCardHideWhenPaused { get; set; } = false;
 
     private static string SettingsPath => Path.Combine(
