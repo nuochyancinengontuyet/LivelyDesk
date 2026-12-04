@@ -8,10 +8,9 @@ using LivelyDesk.Models;
 namespace LivelyDesk.Effects;
 
 /// <summary>
-/// Renders a borderless, translucent Now-Playing backdrop directly in the bottom-left corner
-/// of the Windows taskbar using the ACTUAL crisp YouTube / Spotify thumbnail (UniformToFill,
-/// never stretched, zero border/outline, seamlessly feathered to transparent on the right edge)
-/// with floating drop-shadowed title & artist text.
+/// Renders a borderless, translucent real YouTube/Spotify thumbnail backdrop seamlessly unified
+/// with the bottom-left taskbar Audio Visualizer and Chimera Pet.
+/// Split into RenderBackdrop (behind wave & pet) and RenderText (crisp drop-shadowed title over wave).
 /// </summary>
 public sealed class MediaCardRenderer
 {
@@ -35,30 +34,32 @@ public sealed class MediaCardRenderer
 
     private static LinearGradientBrush CreateRightFadeMask()
     {
-        // Seamless transparent feather on the right edge so the YouTube backdrop melts into the taskbar!
+        // Smooth seamless fade into transparency on the right edge right before the Windows Start button
         var mask = new LinearGradientBrush
         {
             StartPoint = new Point(0, 0.5),
             EndPoint = new Point(1, 0.5)
         };
         mask.GradientStops.Add(new GradientStop(Color.FromArgb(245, 255, 255, 255), 0.0));
-        mask.GradientStops.Add(new GradientStop(Color.FromArgb(235, 255, 255, 255), 0.62));
-        mask.GradientStops.Add(new GradientStop(Color.FromArgb(120, 255, 255, 255), 0.84));
+        mask.GradientStops.Add(new GradientStop(Color.FromArgb(230, 255, 255, 255), 0.70));
+        mask.GradientStops.Add(new GradientStop(Color.FromArgb(115, 255, 255, 255), 0.88));
         mask.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1.0));
         mask.Freeze();
         return mask;
     }
 
-    public Rect GetCardRect(double baselineY, AppSettings settings)
+    public Rect GetCardRect(double screenWidth, double baselineY, AppSettings settings)
     {
-        double cardW = Math.Clamp(settings.MediaCardWidth, 140, 380);
-        const double cardH = 48.0; // Matches Windows 11 taskbar height seamlessly
-        double x = 0.0;            // Flush to far-left taskbar edge, zero gap!
-        double y = baselineY - cardH;
-        return new Rect(x, y, cardW, cardH);
+        // Unified width matching the merged bottom-left zone (Audio Visualizer + Chimera Pet + YouTube Backdrop)
+        double leftZoneW = screenWidth * Math.Clamp(settings.LeftZoneWidthPercent, 0.12, 0.48) + 22.0;
+        double cardW = settings.DockRegion == DockRegion.BottomLeft
+            ? Math.Max(Math.Clamp(settings.MediaCardWidth, 140, 480), leftZoneW)
+            : Math.Clamp(settings.MediaCardWidth, 140, 480);
+        const double cardH = 48.0; // Matches Windows 11 taskbar height cleanly
+        return new Rect(0.0, baselineY - cardH, cardW, cardH);
     }
 
-    public void Update(double dt, WindowsMediaSessionService media, AppSettings settings)
+    public void Update(double dt, double screenWidth, WindowsMediaSessionService media, AppSettings settings)
     {
         _time += dt;
         var track = media.Current;
@@ -83,7 +84,8 @@ public sealed class MediaCardRenderer
 
         if (shouldShow && _titleFt != null)
         {
-            double textAvailW = Math.Clamp(settings.MediaCardWidth, 140, 380) - 42.0;
+            double cardW = GetCardRect(screenWidth, 1080, settings).Width;
+            double textAvailW = Math.Max(80.0, cardW * 0.62 - 28.0);
             if (_titleFt.Width > textAvailW)
             {
                 if (_marqueePause > 0)
@@ -93,7 +95,7 @@ public sealed class MediaCardRenderer
                 else
                 {
                     _marqueeOffset += dt * 28.0;
-                    double loopSpan = _titleFt.Width + 40.0;
+                    double loopSpan = _titleFt.Width + 44.0;
                     if (_marqueeOffset >= loopSpan)
                     {
                         _marqueeOffset = 0;
@@ -108,18 +110,15 @@ public sealed class MediaCardRenderer
         }
     }
 
-    public void Render(DrawingContext dc, double baselineY, float bassEnergy, AppSettings settings)
+    public void RenderBackdrop(DrawingContext dc, double screenWidth, double baselineY, AppSettings settings)
     {
         if (!settings.MediaCardEnabled || _fadeAlpha <= 0.01) return;
 
         var track = _cachedTrack;
         if (string.IsNullOrWhiteSpace(track.Title)) return;
 
-        RebuildTextIfNeeded(track);
+        Rect rect = GetCardRect(screenWidth, baselineY, settings);
 
-        Rect rect = GetCardRect(baselineY, settings);
-
-        // 1. Borderless, Translucent Real YouTube Thumbnail Backdrop (fades smoothly to transparent on right!)
         dc.PushOpacity(_fadeAlpha);
         dc.PushOpacityMask(RightFadeMask);
 
@@ -130,44 +129,42 @@ public sealed class MediaCardRenderer
         BitmapSource? art = track.CoverArt ?? track.BlurredBackdrop;
         if (art != null && art.PixelWidth > 0 && art.PixelHeight > 0)
         {
-            // UniformToFill draw rect: preserves true aspect ratio of the YouTube thumbnail (ZERO stretching!)
+            // UniformToFill: crisp real YouTube thumbnail, NEVER distorted/stretched, zero border!
             double imgAspect = (double)art.PixelWidth / art.PixelHeight;
             double boxAspect = rect.Width / rect.Height;
 
             double drawW, drawH;
             if (imgAspect > boxAspect)
             {
-                // Wider than strip -> match height, overflow width centered
                 drawH = rect.Height;
                 drawW = drawH * imgAspect;
             }
             else
             {
-                // Taller/square cover (like Oracle!) -> match width, center vertically on upper-mid focal area (38%)
                 drawW = rect.Width;
                 drawH = drawW / imgAspect;
             }
 
             double drawX = rect.X + (rect.Width - drawW) * 0.5;
-            // Focal point slightly above center (0.36) so anime/portrait eyes & YouTube titles stay right in view!
-            double drawY = rect.Y - (drawH - rect.Height) * 0.36;
+            // Focal point at 0.34 highlights character eyes / main visual subject cleanly inside the 48px strip
+            double drawY = rect.Y - (drawH - rect.Height) * 0.34;
 
-            // Gentle translucent YouTube artwork directly on the taskbar (no opaque box, no border!)
-            dc.PushOpacity(0.76);
+            dc.PushOpacity(0.72);
             dc.DrawImage(art, new Rect(drawX, drawY, drawW, drawH));
             dc.Pop();
 
-            // Very light subtle dark gradient only so white song text stays readable without hiding the artwork
-            var lightScrim = RenderCache.VerticalGradient(
-                Color.FromArgb(45, 8, 10, 18),
-                Color.FromArgb(105, 8, 10, 18));
-            dc.DrawRectangle(lightScrim, null, rect);
+            // Subtle dark translucent glaze so white title & neon visualizer pop cleanly over bright artwork
+            var subtleScrim = RenderCache.VerticalGradient(
+                Color.FromArgb(40, 8, 10, 18),
+                Color.FromArgb(95, 8, 10, 18));
+            dc.DrawRectangle(subtleScrim, null, rect);
         }
         else
         {
-            // Soft translucent ambient fallback if media source has no thumbnail
+            // Clean ambient gradient while YouTube thumbnail finishes downloading (never shows Google Chrome logo!)
+            Color c = track.DominantColor;
             var fallbackGrad = RenderCache.HorizontalGradient(
-                ColorHelper.WithAlpha(track.DominantColor, 0.38),
+                ColorHelper.WithAlpha(c, 0.32),
                 Color.FromArgb(0, 12, 16, 28));
             dc.DrawRectangle(fallbackGrad, null, rect);
         }
@@ -175,25 +172,35 @@ public sealed class MediaCardRenderer
         dc.Pop(); // clip
         dc.Pop(); // opacity mask
         dc.Pop(); // _fadeAlpha
+    }
 
-        // 2. Clean Floating Text (Title + Artist/Channel) + subtle 3-bar equalizer, zero box/border!
-        dc.PushOpacity(Math.Min(1.0, _fadeAlpha * 1.15));
+    public void RenderText(DrawingContext dc, double screenWidth, double baselineY, float bassEnergy, AppSettings settings)
+    {
+        if (!settings.MediaCardEnabled || _fadeAlpha <= 0.01) return;
+
+        var track = _cachedTrack;
+        if (string.IsNullOrWhiteSpace(track.Title)) return;
+
+        RebuildTextIfNeeded(track);
+        Rect rect = GetCardRect(screenWidth, baselineY, settings);
+
+        dc.PushOpacity(Math.Min(1.0, _fadeAlpha * 1.18));
 
         double textLeft = rect.X + 12.0;
         if (track.IsPlaying)
         {
-            // Tiny clean floating 3-bar live indicator on far left
             for (int b = 0; b < 3; b++)
             {
                 double bh = 3.5 + (0.5 + 0.5 * Math.Sin(_time * 9.0 + b * 1.9)) * (6.0 + bassEnergy * 5.0);
                 bh = Math.Min(13.0, bh);
-                dc.DrawRoundedRectangle(RenderCache.Brush(Colors.White, 0.92), null,
+                dc.DrawRoundedRectangle(RenderCache.Brush(Colors.White, 0.94), null,
                     new Rect(rect.X + 10.0 + b * 3.8, rect.Y + 30.0 - bh, 2.2, bh), 1, 1);
             }
             textLeft = rect.X + 26.0;
         }
 
-        double textW = Math.Max(30.0, rect.Width - (textLeft - rect.X) - 24.0);
+        // Keep text cleanly on the left 62% of the unified strip so it stays super readable alongside the pet
+        double textW = Math.Max(80.0, rect.Width * 0.62 - (textLeft - rect.X));
         var textClip = new RectangleGeometry(new Rect(textLeft, rect.Y + 4, textW, rect.Height - 8));
         textClip.Freeze();
         dc.PushClip(textClip);
@@ -203,7 +210,7 @@ public sealed class MediaCardRenderer
             double titleY = rect.Y + 8.5;
             if (_titleFt.Width > textW)
             {
-                double loopSpan = _titleFt.Width + 40.0;
+                double loopSpan = _titleFt.Width + 44.0;
                 dc.DrawText(_titleShadowFt, new Point(textLeft - _marqueeOffset + 1.0, titleY + 1.0));
                 dc.DrawText(_titleFt, new Point(textLeft - _marqueeOffset, titleY));
                 if (_marqueeOffset > 0)
@@ -239,7 +246,7 @@ public sealed class MediaCardRenderer
             _titleFt = new FormattedText(track.Title, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 tf, 12.5, RenderCache.Brush(Colors.White, 0.98), 1.0);
             _titleShadowFt = new FormattedText(track.Title, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                tf, 12.5, RenderCache.Brush(Colors.Black, 0.85), 1.0);
+                tf, 12.5, RenderCache.Brush(Colors.Black, 0.88), 1.0);
         }
 
         string artistLine = track.IsPlaying ? track.Artist : $"⏸ {track.Artist}";
@@ -250,7 +257,7 @@ public sealed class MediaCardRenderer
             _artistFt = new FormattedText(artistLine, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 tf, 10.2, RenderCache.Brush(Color.FromRgb(235, 242, 250), 0.92), 1.0);
             _artistShadowFt = new FormattedText(artistLine, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                tf, 10.2, RenderCache.Brush(Colors.Black, 0.82), 1.0);
+                tf, 10.2, RenderCache.Brush(Colors.Black, 0.84), 1.0);
         }
     }
 }

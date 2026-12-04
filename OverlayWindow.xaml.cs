@@ -206,13 +206,13 @@ public partial class OverlayWindow : Window
             Vector cursorVel = (cursor - _lastCursor) / dt;
             _lastCursor = cursor;
 
-            _mediaCard.Update(dt, _media, _settings);
-            double mediaRight = _mediaCard.IsVisible ? _mediaCard.GetCardRect(workBottom, _settings).Right : 0;
+            _mediaCard.Update(dt, width, _media, _settings);
 
+            // Unified bottom-left taskbar dock: YouTube backdrop, Audio Visualizer, and Chimera Pet all share the same zone!
             _particles.Update(dt, width, height, cursor, cursorVel, _settings);
             _cursorFx.Update(dt, cursor, _settings);
             _visualizer.Update(dt, _audio);
-            _pet.Update(dt, width, workBottom, cursor, _audio.BassEnergy, _settings, mediaRight);
+            _pet.Update(dt, width, workBottom, cursor, _audio.BassEnergy, _settings, mediaCardRightEdge: 0);
 
             InvalidateVisual();
         }
@@ -223,11 +223,12 @@ public partial class OverlayWindow : Window
 
             double w = ActualWidth > 0 ? ActualWidth : SystemParameters.PrimaryScreenWidth;
             double baseline = _workBottom > 0 ? _workBottom : SystemParameters.WorkArea.Bottom;
-            double mediaRight = _mediaCard.IsVisible ? _mediaCard.GetCardRect(baseline, _settings).Right : 0;
 
+            // Layered compositing: Particles -> YouTube Backdrop -> Audio Wave -> Track Title -> Chimera Pet -> Cursor FX
             _particles.Render(dc, _settings);
-            _visualizer.Render(dc, w, baseline, _settings, _audio.IsAudioActive, mediaRight);
-            _mediaCard.Render(dc, baseline, _audio.BassEnergy, _settings);
+            _mediaCard.RenderBackdrop(dc, w, baseline, _settings);
+            _visualizer.Render(dc, w, baseline, _settings, _audio.IsAudioActive, mediaCardRightEdge: 0);
+            _mediaCard.RenderText(dc, w, baseline, _audio.BassEnergy, _settings);
             _pet.Render(dc, baseline, _settings);
             _cursorFx.Render(dc, _settings);
         }
