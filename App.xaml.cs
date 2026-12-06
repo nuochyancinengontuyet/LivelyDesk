@@ -56,6 +56,11 @@ public partial class App : System.Windows.Application
             {
                 Win32Interop.SetHighPerformanceGpuPreference(true);
             }
+            if (_settings.StartWithWindows)
+            {
+                // Keep Windows Startup Registry pointing to the latest running executable path
+                Win32Interop.SetStartWithWindows(true);
+            }
 
             _audio = new WasapiAudioVisualizer();
             _audio.Start();
