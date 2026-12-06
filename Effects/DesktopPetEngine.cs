@@ -60,6 +60,7 @@ public sealed class DesktopPetEngine
     private double _emoteCooldown;
     private double _petHoverAccum;
     private double _playfulHopCooldown = 2.5;
+    private double _musicHopCooldown;
 
     // Free-drag state
     private bool _isDragging;
@@ -395,6 +396,7 @@ public sealed class DesktopPetEngine
         _y = activeGroundY;
         _stateTimer -= dt;
         _playfulHopCooldown -= dt;
+        _musicHopCooldown -= dt;
 
         // Smooth organic turn-around flip (~0.15s) so changing direction never snaps abruptly
         double turnRate = dt * 13.5;
@@ -479,18 +481,22 @@ public sealed class DesktopPetEngine
             _petHoverAccum = Math.Max(0, _petHoverAccum - dt * 2);
         }
 
-        // Music dancing reaction
-        if (settings.PetDanceToMusic && bassEnergy > 0.24f && _state != PetState.Happy)
+        // Gentle music reaction: vibe & hop occasionally on strong beats WITHOUT freezing in place!
+        if (settings.PetDanceToMusic && bassEnergy > 0.30f && _state != PetState.Happy)
         {
-            _state = PetState.Dancing;
-            _stateTimer = 0.85;
-            if (_jumpOffset == 0 && bassEnergy > 0.35f)
+            if (_state == PetState.Sleeping && bassEnergy > 0.42f)
             {
-                _jumpVel = 120 + bassEnergy * 95;
+                _state = PetState.Walking;
+                _stateTimer = 4.5 + _rng.NextDouble() * 4.0;
+            }
+            if (_jumpOffset == 0 && _musicHopCooldown <= 0 && bassEnergy > 0.38f)
+            {
+                _musicHopCooldown = 1.8 + _rng.NextDouble() * 1.4;
+                _jumpVel = 95 + bassEnergy * 75;
             }
             if (_emoteCooldown <= 0)
             {
-                _emoteCooldown = 0.85;
+                _emoteCooldown = 1.9;
                 _emotes.Add(new FloatingEmote
                 {
                     X = _x + (_rng.NextDouble() - 0.5) * 32 * settings.PetScale,
@@ -504,26 +510,26 @@ public sealed class DesktopPetEngine
             }
         }
 
-        // Relaxed state transitions
+        // Relaxed state transitions (mostly walking & exploring so pet never feels stuck!)
         if (_stateTimer <= 0)
         {
             double roll = _rng.NextDouble();
-            if (roll < 0.62)
+            if (roll < 0.72)
             {
                 _state = PetState.Walking;
                 _stateTimer = 4.5 + _rng.NextDouble() * 5.0;
                 _facing = _rng.Next(2) == 0 ? 1 : -1;
-                _baseSpeed = 20 + _rng.NextDouble() * 12; // Calm chill stroll (20..32 px/s)
+                _baseSpeed = 22 + _rng.NextDouble() * 12; // Calm chill stroll (22..34 px/s)
             }
-            else if (roll < 0.86)
+            else if (roll < 0.88)
             {
                 _state = PetState.Idle;
-                _stateTimer = 2.6 + _rng.NextDouble() * 3.0;
+                _stateTimer = 1.8 + _rng.NextDouble() * 2.2;
             }
             else
             {
                 _state = PetState.Sleeping;
-                _stateTimer = 4.2 + _rng.NextDouble() * 4.2;
+                _stateTimer = 3.5 + _rng.NextDouble() * 3.5;
             }
         }
 
