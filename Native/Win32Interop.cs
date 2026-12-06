@@ -197,6 +197,7 @@ public sealed class GlobalMouseHook : IDisposable
 {
     private const int WH_MOUSE_LL = 14;
     private const int WM_LBUTTONDOWN = 0x0201;
+    private const int WM_LBUTTONUP = 0x0202;
     private const int WM_RBUTTONDOWN = 0x0204;
 
     private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
@@ -226,8 +227,11 @@ public sealed class GlobalMouseHook : IDisposable
 
     private readonly LowLevelMouseProc _proc;
     private IntPtr _hookId = IntPtr.Zero;
+    private bool _capturedLeftDown;
 
-    public event Action<int, int, bool>? MouseClicked; // xPx, yPx, isRightClick
+    public Func<int, int, bool>? TryCaptureLeftButtonDown; // Synchronous hit-test: returns true to capture & start pet drag
+    public event Action<int, int>? LeftButtonUp;           // Fired when a captured left-drag ends
+    public event Action<int, int, bool>? MouseClicked;     // xPx, yPx, isRightClick
 
     public GlobalMouseHook()
     {
@@ -245,10 +249,27 @@ public sealed class GlobalMouseHook : IDisposable
         if (nCode >= 0)
         {
             int msg = wParam.ToInt32();
-            if (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN)
+            if (msg == WM_LBUTTONDOWN)
             {
                 var hookStruct = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
-                MouseClicked?.Invoke(hookStruct.pt.X, hookStruct.pt.Y, msg == WM_RBUTTONDOWN);
+                if (TryCaptureLeftButtonDown != null && TryCaptureLeftButtonDown(hookStruct.pt.X, hookStruct.pt.Y))
+                {
+                    _capturedLeftDown = true;
+                    return (IntPtr)1; // Swallow click on pet so underlying windows aren't clicked/selected while dragging
+                }
+                MouseClicked?.Invoke(hookStruct.pt.X, hookStruct.pt.Y, false);
+            }
+            else if (msg == WM_LBUTTONUP && _capturedLeftDown)
+            {
+                _capturedLeftDown = false;
+                var hookStruct = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
+                LeftButtonUp?.Invoke(hookStruct.pt.X, hookStruct.pt.Y);
+                return (IntPtr)1;
+            }
+            else if (msg == WM_RBUTTONDOWN)
+            {
+                var hookStruct = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
+                MouseClicked?.Invoke(hookStruct.pt.X, hookStruct.pt.Y, true);
             }
         }
         return CallNextHookEx(_hookId, nCode, wParam, lParam);

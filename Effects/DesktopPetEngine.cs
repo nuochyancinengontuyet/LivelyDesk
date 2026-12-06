@@ -20,7 +20,8 @@ public sealed class DesktopPetEngine
         Idle,
         Sleeping,
         Happy,
-        Dancing
+        Dancing,
+        Dragging
     }
 
     private struct FloatingEmote
@@ -42,6 +43,8 @@ public sealed class DesktopPetEngine
     private readonly List<FloatingEmote> _emotes = new(16);
 
     private double _x = 140;
+    private double _y;                 // Current anchor ground Y (defaults to taskbar, moves wherever dropped!)
+    private bool _hasInitializedPos;
     private double _baseSpeed = 24;
     private double _jumpOffset;
     private double _jumpVel;
@@ -56,6 +59,19 @@ public sealed class DesktopPetEngine
     private int _customFrameIdx;
     private double _emoteCooldown;
     private double _petHoverAccum;
+    private double _playfulHopCooldown = 2.5;
+
+    // Free-drag state
+    private bool _isDragging;
+    private bool _dragMoved;
+    private double _dragStartX;
+    private double _dragStartY;
+    private double _dragOffsetX;
+    private double _dragOffsetY;
+    private double _dragTiltDeg;
+    private double _lastDragX;
+
+    public bool IsDragging => _isDragging;
 
     public DesktopPetEngine()
     {
@@ -165,18 +181,108 @@ public sealed class DesktopPetEngine
         }
     }
 
-    public void OnClick(double clickX, double clickY, double groundY, AppSettings settings)
+    private double GetActiveGroundY(double defaultGroundY, double screenHeight, AppSettings settings)
     {
-        if (!settings.PetEnabled) return;
-        double size = 76 * settings.PetScale;
-        double hitRadius = size * 0.58;
-        double petCenterY = groundY - size * 0.45 - _jumpOffset;
-        double dx = clickX - _x;
-        double dy = clickY - petCenterY;
-
-        if (dx * dx + dy * dy <= hitRadius * hitRadius)
+        if (_isDragging) return _y;
+        if (settings.PetFreePosition && settings.PetHomeY > 0)
         {
-            TriggerHappy(groundY, settings.PetScale);
+            double size = 76 * settings.PetScale;
+            double maxH = screenHeight > 100 ? screenHeight : Math.Max(defaultGroundY + 60, 720);
+            return Math.Clamp(settings.PetHomeY, size + 8, maxH - 2);
+        }
+        return defaultGroundY;
+    }
+
+    public bool HitTest(double dipX, double dipY, double defaultGroundY, double screenHeight, AppSettings settings)
+    {
+        if (!settings.PetEnabled) return false;
+        double activeY = GetActiveGroundY(defaultGroundY, screenHeight, settings);
+        double size = 76 * settings.PetScale;
+        double hitRadius = size * 0.56;
+        double petCenterY = activeY - size * 0.46 - _jumpOffset;
+        double dx = dipX - _x;
+        double dy = dipY - petCenterY;
+        return dx * dx + dy * dy <= hitRadius * hitRadius;
+    }
+
+    public void StartDrag(double dipX, double dipY, double defaultGroundY, double screenHeight, AppSettings settings)
+    {
+        double activeY = GetActiveGroundY(defaultGroundY, screenHeight, settings);
+        _y = activeY;
+        _isDragging = true;
+        _dragMoved = false;
+        _dragStartX = dipX;
+        _dragStartY = dipY;
+        _dragOffsetX = _x - dipX;
+        _dragOffsetY = activeY - dipY;
+        _lastDragX = _x;
+        _dragTiltDeg = 0;
+        _jumpOffset = 0;
+        _jumpVel = 0;
+    }
+
+    public void EndDrag(double dipX, double dipY, double screenWidth, double screenHeight, double defaultGroundY, AppSettings settings)
+    {
+        if (!_isDragging) return;
+        _isDragging = false;
+        _dragTiltDeg = 0;
+
+        double size = 76 * settings.PetScale;
+        double margin = 34 * settings.PetScale;
+
+        if (!_dragMoved)
+        {
+            // Quick tap -> happy jump with hearts!
+            TriggerHappy(_y > 0 ? _y : defaultGroundY, settings.PetScale);
+            return;
+        }
+
+        // Dropped at a new spot -> set new home & roam/hop right there!
+        double dropX = Math.Clamp(dipX + _dragOffsetX, margin, Math.Max(margin + 10, screenWidth - margin));
+        double dropY = Math.Clamp(dipY + _dragOffsetY, size + 8, Math.Max(size + 20, screenHeight - 2));
+
+        // Soft magnet snap if dropped right near the taskbar baseline
+        if (Math.Abs(dropY - defaultGroundY) < 18)
+        {
+            dropY = defaultGroundY;
+        }
+
+        _x = dropX;
+        _y = dropY;
+        settings.PetFreePosition = true;
+        settings.PetHomeX = dropX;
+        settings.PetHomeY = dropY;
+        settings.Save();
+
+        // Cute landing bounce & sparkles, then start running & hopping around here!
+        _state = PetState.Walking;
+        _stateTimer = 4.2 + _rng.NextDouble() * 3.5;
+        _baseSpeed = 24 + _rng.NextDouble() * 10;
+        _jumpVel = 145;
+        _playfulHopCooldown = 1.6;
+
+        for (int i = 0; i < 3; i++)
+        {
+            _emotes.Add(new FloatingEmote
+            {
+                X = _x + (_rng.NextDouble() - 0.5) * 40 * settings.PetScale,
+                Y = _y - 56 * settings.PetScale,
+                Vy = -(34 + _rng.NextDouble() * 24),
+                Life = 0,
+                MaxLife = 0.95 + _rng.NextDouble() * 0.35,
+                Symbol = i == 0 ? "✦" : "♥",
+                Color = i == 0 ? Color.FromRgb(125, 249, 228) : Color.FromRgb(255, 130, 190)
+            });
+        }
+    }
+
+    public void OnClick(double clickX, double clickY, double groundY, double screenHeight, AppSettings settings)
+    {
+        if (!settings.PetEnabled || _isDragging) return;
+        double activeY = GetActiveGroundY(groundY, screenHeight, settings);
+        if (HitTest(clickX, clickY, groundY, screenHeight, settings))
+        {
+            TriggerHappy(activeY, settings.PetScale);
         }
     }
 
@@ -200,9 +306,23 @@ public sealed class DesktopPetEngine
         }
     }
 
-    public void Update(double dt, double width, double groundY, Point cursor, float bassEnergy, AppSettings settings, double mediaCardRightEdge = 0)
+    public void Update(double dt, double width, double height, double groundY, Point cursor, float bassEnergy, AppSettings settings, double mediaCardRightEdge = 0)
     {
         if (!settings.PetEnabled) return;
+
+        if (!_hasInitializedPos)
+        {
+            _hasInitializedPos = true;
+            if (settings.PetFreePosition && settings.PetHomeY > 0)
+            {
+                _x = Math.Clamp(settings.PetHomeX, 40, Math.Max(100, width - 40));
+                _y = GetActiveGroundY(groundY, height, settings);
+            }
+            else
+            {
+                _y = groundY;
+            }
+        }
 
         if (settings.PetType == PetType.CustomGif)
         {
@@ -220,8 +340,61 @@ public sealed class DesktopPetEngine
         }
 
         _animTime += dt;
-        _stateTimer -= dt;
         _emoteCooldown -= dt;
+
+        // Handle active mouse dragging anywhere across the screen!
+        if (_isDragging)
+        {
+            double moveDist = double.Hypot(cursor.X - _dragStartX, cursor.Y - _dragStartY);
+            if (moveDist > 6.0)
+            {
+                _dragMoved = true;
+                _state = PetState.Dragging;
+            }
+
+            if (_dragMoved)
+            {
+                double sizeDrag = 76 * settings.PetScale;
+                double marginDrag = 28 * settings.PetScale;
+                double targetX = Math.Clamp(cursor.X + _dragOffsetX, marginDrag, Math.Max(marginDrag + 10, width - marginDrag));
+                double targetY = Math.Clamp(cursor.Y + _dragOffsetY, sizeDrag + 6, Math.Max(sizeDrag + 20, height - 2));
+
+                double vx = (targetX - _lastDragX) / Math.Max(0.004, dt);
+                _lastDragX = targetX;
+                _x = targetX;
+                _y = targetY;
+
+                // Playful pendulum dangle tilt & facing flip while carrying the pet!
+                double targetTilt = Math.Clamp(-vx * 0.025, -26, 26);
+                _dragTiltDeg += (targetTilt - _dragTiltDeg) * Math.Min(1.0, dt * 16.0);
+                if (Math.Abs(vx) > 90)
+                {
+                    _facing = vx > 0 ? 1 : -1;
+                }
+
+                // Cute dangling wiggle animation (alternate hop/step frames)
+                _walkFrameAccum += dt * 7.0;
+                if (_walkFrameAccum >= 1.0)
+                {
+                    _walkFrameAccum -= 1.0;
+                    _walkFrameIdx = _walkFrameIdx == 2 ? 0 : 2;
+                }
+            }
+
+            // Smooth facing flip even while held
+            double dragTurn = dt * 14.0;
+            if (_visualFacing < _facing) _visualFacing = Math.Min(_facing, _visualFacing + dragTurn);
+            else if (_visualFacing > _facing) _visualFacing = Math.Max(_facing, _visualFacing - dragTurn);
+            if (Math.Abs(_visualFacing) < 0.08) _visualFacing = _facing > 0 ? 0.08 : -0.08;
+
+            UpdateEmotes(dt);
+            return;
+        }
+
+        double activeGroundY = GetActiveGroundY(groundY, height, settings);
+        _y = activeGroundY;
+        _stateTimer -= dt;
+        _playfulHopCooldown -= dt;
 
         // Smooth organic turn-around flip (~0.15s) so changing direction never snaps abruptly
         double turnRate = dt * 13.5;
@@ -289,7 +462,7 @@ public sealed class DesktopPetEngine
 
         // Petting via cursor hover
         double size = 76 * settings.PetScale;
-        double petCenterY = groundY - size * 0.45;
+        double petCenterY = activeGroundY - size * 0.45;
         double distToCursor = Math.Sqrt(Math.Pow(cursor.X - _x, 2) + Math.Pow(cursor.Y - petCenterY, 2));
         if (distToCursor < size * 0.55)
         {
@@ -298,7 +471,7 @@ public sealed class DesktopPetEngine
             {
                 _petHoverAccum = 0;
                 _emoteCooldown = 1.4;
-                TriggerHappy(groundY, settings.PetScale);
+                TriggerHappy(activeGroundY, settings.PetScale);
             }
         }
         else
@@ -321,7 +494,7 @@ public sealed class DesktopPetEngine
                 _emotes.Add(new FloatingEmote
                 {
                     X = _x + (_rng.NextDouble() - 0.5) * 32 * settings.PetScale,
-                    Y = groundY - 68 * settings.PetScale,
+                    Y = activeGroundY - 68 * settings.PetScale,
                     Vy = -40,
                     Life = 0,
                     MaxLife = 1.2,
@@ -335,53 +508,65 @@ public sealed class DesktopPetEngine
         if (_stateTimer <= 0)
         {
             double roll = _rng.NextDouble();
-            if (roll < 0.60)
+            if (roll < 0.62)
             {
                 _state = PetState.Walking;
                 _stateTimer = 4.5 + _rng.NextDouble() * 5.0;
                 _facing = _rng.Next(2) == 0 ? 1 : -1;
-                _baseSpeed = 20 + _rng.NextDouble() * 10; // Calm chill stroll (20..30 px/s)
+                _baseSpeed = 20 + _rng.NextDouble() * 12; // Calm chill stroll (20..32 px/s)
             }
-            else if (roll < 0.85)
+            else if (roll < 0.86)
             {
                 _state = PetState.Idle;
-                _stateTimer = 2.8 + _rng.NextDouble() * 3.2;
+                _stateTimer = 2.6 + _rng.NextDouble() * 3.0;
             }
             else
             {
                 _state = PetState.Sleeping;
-                _stateTimer = 4.5 + _rng.NextDouble() * 4.5;
+                _stateTimer = 4.2 + _rng.NextDouble() * 4.2;
             }
         }
 
-        // Horizontal patrol bounds based on DockRegion (respects Now-Playing Media Card on far left!)
+        // Horizontal patrol bounds:
+        // - Free-Drop mode: roams & hops right around where you dropped it!
+        // - Default Taskbar mode: respects DockRegion & Now-Playing Media Card
         double petMargin = 34 * settings.PetScale;
-        double leftEdge = settings.DockRegion == DockRegion.BottomLeft && mediaCardRightEdge > 20
-            ? mediaCardRightEdge + petMargin * 0.65
-            : 12 + petMargin;
-        double minX = settings.DockRegion == DockRegion.BottomLeft ? leftEdge : petMargin;
-        double zoneRight = 14 + width * Math.Clamp(settings.LeftZoneWidthPercent, 0.12, 0.48);
-        double maxX = settings.DockRegion == DockRegion.BottomLeft
-            ? Math.Max(minX + 75, zoneRight - petMargin)
-            : width - petMargin;
+        double minX, maxX;
+        if (settings.PetFreePosition)
+        {
+            double roam = Math.Clamp(settings.PetRoamRadius, 80, 450);
+            minX = Math.Max(petMargin, settings.PetHomeX - roam);
+            maxX = Math.Min(Math.Max(minX + 60, width - petMargin), settings.PetHomeX + roam);
+        }
+        else
+        {
+            double leftEdge = settings.DockRegion == DockRegion.BottomLeft && mediaCardRightEdge > 20
+                ? mediaCardRightEdge + petMargin * 0.65
+                : 12 + petMargin;
+            minX = settings.DockRegion == DockRegion.BottomLeft ? leftEdge : petMargin;
+            double zoneRight = 14 + width * Math.Clamp(settings.LeftZoneWidthPercent, 0.12, 0.48);
+            maxX = settings.DockRegion == DockRegion.BottomLeft
+                ? Math.Max(minX + 75, zoneRight - petMargin)
+                : width - petMargin;
+        }
 
         if (_x < minX) { _x = minX; _facing = 1; }
         else if (_x > maxX) { _x = maxX; _facing = -1; }
 
         // Follow cursor gently inside patrol zone
         if (settings.PetFollowCursor && _state is PetState.Walking or PetState.Idle
-            && cursor.Y > groundY - 260 && cursor.X >= minX - 40 && cursor.X <= maxX + 40)
+            && Math.Abs(cursor.Y - activeGroundY) < 220 && cursor.X >= minX - 40 && cursor.X <= maxX + 40)
         {
             double dx = Math.Clamp(cursor.X, minX, maxX) - _x;
             if (Math.Abs(dx) > 48 && Math.Abs(dx) < 360)
             {
                 _state = PetState.Walking;
                 _facing = dx > 0 ? 1 : -1;
-                _baseSpeed = 26;
+                _baseSpeed = 28;
             }
         }
 
-        // Natural stride-coupled horizontal motion (propel forward on step/hop frames, plant feet on landing frames!)
+        // Natural stride-coupled horizontal motion + occasional joyful hops while roaming!
         if (_state == PetState.Walking)
         {
             double strideImpulse = (_walkFrameIdx == 0 || _walkFrameIdx == 2)
@@ -389,6 +574,12 @@ public sealed class DesktopPetEngine
                 : (0.30 + 0.15 * (1.0 - _walkFrameAccum));            // Paws planted gently slowing on contact
 
             _x += _facing * _baseSpeed * petSpeed * strideImpulse * dt;
+
+            if (settings.PetFreePosition && _playfulHopCooldown <= 0 && _jumpOffset == 0)
+            {
+                _playfulHopCooldown = 2.8 + _rng.NextDouble() * 3.8;
+                _jumpVel = 125 + _rng.NextDouble() * 55;
+            }
 
             if (_x < minX)
             {
@@ -407,7 +598,7 @@ public sealed class DesktopPetEngine
             _emotes.Add(new FloatingEmote
             {
                 X = _x + _facing * 18 * settings.PetScale,
-                Y = groundY - 56 * settings.PetScale,
+                Y = activeGroundY - 56 * settings.PetScale,
                 Vy = -22,
                 Life = 0,
                 MaxLife = 1.5,
@@ -416,6 +607,11 @@ public sealed class DesktopPetEngine
             });
         }
 
+        UpdateEmotes(dt);
+    }
+
+    private void UpdateEmotes(double dt)
+    {
         for (int i = _emotes.Count - 1; i >= 0; i--)
         {
             var e = _emotes[i];
@@ -431,12 +627,16 @@ public sealed class DesktopPetEngine
         }
     }
 
-    public void Render(DrawingContext dc, double groundY, AppSettings settings)
+    public void Render(DrawingContext dc, double groundY, double screenHeight, AppSettings settings)
     {
         if (!settings.PetEnabled) return;
 
         BitmapSource? sprite = GetActiveSprite(settings);
         if (sprite == null) return;
+
+        double activeY = _isDragging
+            ? _y
+            : GetActiveGroundY(groundY, screenHeight, settings);
 
         double scale = settings.PetScale;
         double drawSize = 76.0 * scale;
@@ -447,7 +647,15 @@ public sealed class DesktopPetEngine
         double squashY = 1.0;
         double tiltDeg = 0;
 
-        if (_state == PetState.Walking)
+        if (_state == PetState.Dragging && _dragMoved)
+        {
+            // Cute dangling plushie stretch & pendulum swing while carried!
+            double wiggle = Math.Sin(_animTime * 16.0) * 3.5;
+            squashX = 0.94;
+            squashY = 1.08;
+            tiltDeg = _dragTiltDeg + wiggle;
+        }
+        else if (_state == PetState.Walking)
         {
             double subT = _walkFrameAccum; // 0..1 within current frame
             if (_walkFrameIdx == 0 || _walkFrameIdx == 2)
@@ -494,10 +702,13 @@ public sealed class DesktopPetEngine
 
         double totalLift = _jumpOffset + frameHopY;
 
-        // Soft shadow anchored on taskbar ground
-        double shadowScale = Math.Max(0.45, 1.0 - totalLift / 110.0);
-        dc.DrawEllipse(RenderCache.Brush(Color.FromRgb(12, 16, 28), 0.28), null,
-            new Point(_x, groundY - 2.5), drawSize * 0.30 * shadowScale, 4.2 * scale * shadowScale);
+        // Soft ground shadow (fades out while being carried in mid-air!)
+        if (!(_state == PetState.Dragging && _dragMoved))
+        {
+            double shadowScale = Math.Max(0.45, 1.0 - totalLift / 110.0);
+            dc.DrawEllipse(RenderCache.Brush(Color.FromRgb(12, 16, 28), 0.28), null,
+                new Point(_x, activeY - 2.5), drawSize * 0.30 * shadowScale, 4.2 * scale * shadowScale);
+        }
 
         double aspect = sprite.PixelWidth > 0 && sprite.PixelHeight > 0
             ? (double)sprite.PixelWidth / sprite.PixelHeight
@@ -506,7 +717,7 @@ public sealed class DesktopPetEngine
         double drawH = aspect >= 1.0 ? drawSize / aspect : drawSize;
 
         // Apply ground-anchored position, smooth turn-around scale, squash/stretch, and gentle tilt
-        dc.PushTransform(new TranslateTransform(_x, groundY - totalLift));
+        dc.PushTransform(new TranslateTransform(_x, activeY - totalLift));
         dc.PushTransform(new ScaleTransform(_visualFacing * squashX, squashY));
         if (Math.Abs(tiltDeg) > 0.05)
             dc.PushTransform(new RotateTransform(tiltDeg, 0, -drawH * 0.45));

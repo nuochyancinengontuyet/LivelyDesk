@@ -364,7 +364,7 @@
                         <Border Style="{StaticResource CardStyle}">
                             <StackPanel>
                                 <Grid Margin="0,0,0,10">
-                                    <TextBlock Text="🐾 Thú cưng chạy trên Taskbar" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <TextBlock Text="🐾 Thú cưng màn hình (Kéo thả khắp nơi)" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
                                     <CheckBox x:Name="ChkPet" HorizontalAlignment="Right" Style="{StaticResource ToggleCheckBox}"
                                               Checked="SettingChanged" Unchecked="SettingChanged" />
                                 </Grid>
@@ -398,8 +398,12 @@
                                           Style="{StaticResource ToggleCheckBox}" Margin="0,2,0,8"
                                           Checked="SettingChanged" Unchecked="SettingChanged" />
                                 <CheckBox x:Name="ChkPetDance" Content="Nhảy nhót theo nhịp nhạc đang phát"
-                                          Style="{StaticResource ToggleCheckBox}"
+                                          Style="{StaticResource ToggleCheckBox}" Margin="0,0,0,10"
                                           Checked="SettingChanged" Unchecked="SettingChanged" />
+
+                                <Button x:Name="BtnResetPetPos" Content="↩️ Đưa thú cưng về lại thanh Taskbar"
+                                        Click="BtnResetPetPos_Click" Style="{StaticResource PresetButtonStyle}"
+                                        HorizontalAlignment="Stretch" Margin="0" />
                             </StackPanel>
                         </Border>
 

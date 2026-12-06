@@ -45,6 +45,8 @@ public partial class OverlayWindow : Window
         _surface = new OverlaySurface(_settings, _audio, _media);
         RootGrid.Children.Add(_surface);
 
+        _mouseHook.TryCaptureLeftButtonDown = OnTryCaptureLeftDown;
+        _mouseHook.LeftButtonUp += OnGlobalLeftButtonUp;
         _mouseHook.MouseClicked += OnGlobalMouseClicked;
         SourceInitialized += (_, _) => Win32Interop.EnableHardwareGpuTransparentOverlay(this);
         Loaded += (_, _) =>
@@ -55,6 +57,8 @@ public partial class OverlayWindow : Window
         Closed += (_, _) =>
         {
             CompositionTarget.Rendering -= OnRenderFrame;
+            _mouseHook.TryCaptureLeftButtonDown = null;
+            _mouseHook.LeftButtonUp -= OnGlobalLeftButtonUp;
             _mouseHook.MouseClicked -= OnGlobalMouseClicked;
         };
     }
@@ -78,6 +82,24 @@ public partial class OverlayWindow : Window
         return baseY - _settings.VerticalOffset;
     }
 
+    private bool OnTryCaptureLeftDown(int px, int py)
+    {
+        if (_settings.IsPaused || (_settings.PauseOnFullscreen && _isOtherAppFullscreen) || !_settings.PetEnabled)
+            return false;
+
+        var pt = PhysicalToDip(px, py);
+        double h = ActualHeight > 0 ? ActualHeight : SystemParameters.PrimaryScreenHeight;
+        return _surface.TryStartPetDrag(pt.X, pt.Y, GetBaselineY(), h);
+    }
+
+    private void OnGlobalLeftButtonUp(int px, int py)
+    {
+        var pt = PhysicalToDip(px, py);
+        double w = ActualWidth > 0 ? ActualWidth : SystemParameters.PrimaryScreenWidth;
+        double h = ActualHeight > 0 ? ActualHeight : SystemParameters.PrimaryScreenHeight;
+        _surface.EndPetDrag(pt.X, pt.Y, w, h, GetBaselineY());
+    }
+
     private void OnGlobalMouseClicked(int px, int py, bool isRightClick)
     {
         Dispatcher.BeginInvoke(() =>
@@ -86,7 +108,8 @@ public partial class OverlayWindow : Window
                 return;
 
             var pt = PhysicalToDip(px, py);
-            _surface.OnClick(pt.X, pt.Y, isRightClick, GetBaselineY());
+            double h = ActualHeight > 0 ? ActualHeight : SystemParameters.PrimaryScreenHeight;
+            _surface.OnClick(pt.X, pt.Y, isRightClick, GetBaselineY(), h);
         });
     }
 
@@ -194,10 +217,26 @@ public partial class OverlayWindow : Window
             }
         }
 
-        public void OnClick(double x, double y, bool isRightClick, double workBottom)
+        public bool TryStartPetDrag(double x, double y, double workBottom, double screenHeight)
+        {
+            if (_suspended || !_settings.PetEnabled) return false;
+            if (_pet.HitTest(x, y, workBottom, screenHeight, _settings))
+            {
+                _pet.StartDrag(x, y, workBottom, screenHeight, _settings);
+                return true;
+            }
+            return false;
+        }
+
+        public void EndPetDrag(double x, double y, double screenWidth, double screenHeight, double workBottom)
+        {
+            _pet.EndDrag(x, y, screenWidth, screenHeight, workBottom, _settings);
+        }
+
+        public void OnClick(double x, double y, bool isRightClick, double workBottom, double screenHeight)
         {
             _cursorFx.OnClick(x, y, isRightClick, _settings);
-            _pet.OnClick(x, y, workBottom, _settings);
+            _pet.OnClick(x, y, workBottom, screenHeight, _settings);
         }
 
         public void Tick(double dt, double width, double height, double workBottom, Point cursor)
@@ -208,11 +247,11 @@ public partial class OverlayWindow : Window
 
             _mediaCard.Update(dt, width, _media, _settings);
 
-            // Unified bottom-left taskbar dock: YouTube backdrop, Audio Visualizer, and Chimera Pet all share the same zone!
+            // Unified bottom-left taskbar dock + free-draggable Chimera Pet anywhere on screen!
             _particles.Update(dt, width, height, cursor, cursorVel, _settings);
             _cursorFx.Update(dt, cursor, _settings);
             _visualizer.Update(dt, _audio);
-            _pet.Update(dt, width, workBottom, cursor, _audio.BassEnergy, _settings, mediaCardRightEdge: 0);
+            _pet.Update(dt, width, height, workBottom, cursor, _audio.BassEnergy, _settings, mediaCardRightEdge: 0);
 
             InvalidateVisual();
         }
@@ -222,6 +261,7 @@ public partial class OverlayWindow : Window
             if (_suspended) return;
 
             double w = ActualWidth > 0 ? ActualWidth : SystemParameters.PrimaryScreenWidth;
+            double h = ActualHeight > 0 ? ActualHeight : SystemParameters.PrimaryScreenHeight;
             double baseline = _workBottom > 0 ? _workBottom : SystemParameters.WorkArea.Bottom;
 
             // Layered compositing: Particles -> YouTube Backdrop -> Audio Wave -> Track Title -> Chimera Pet -> Cursor FX
@@ -229,7 +269,7 @@ public partial class OverlayWindow : Window
             _mediaCard.RenderBackdrop(dc, w, baseline, _settings);
             _visualizer.Render(dc, w, baseline, _settings, _audio.IsAudioActive, mediaCardRightEdge: 0);
             _mediaCard.RenderText(dc, w, baseline, _audio.BassEnergy, _settings);
-            _pet.Render(dc, baseline, _settings);
+            _pet.Render(dc, baseline, h, _settings);
             _cursorFx.Render(dc, _settings);
         }
     }

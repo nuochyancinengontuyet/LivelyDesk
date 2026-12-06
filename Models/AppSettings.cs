@@ -123,6 +123,10 @@ public class AppSettings
     public bool PetFollowCursor { get; set; } = true;
     public bool PetDanceToMusic { get; set; } = true;
     public string CustomPetGifPath { get; set; } = "";
+    public bool PetFreePosition { get; set; } = false;
+    public double PetHomeX { get; set; } = 160;
+    public double PetHomeY { get; set; } = 0;
+    public double PetRoamRadius { get; set; } = 200;
 
     // Now-Playing Media Card (YouTube / Spotify / Windows Media)
     public bool MediaCardEnabled { get; set; } = true;

@@ -219,6 +219,13 @@ public partial class ControlPanelWindow : Window
         }
     }
 
+    private void BtnResetPetPos_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.PetFreePosition = false;
+        _settings.PetHomeY = 0;
+        _settings.Save();
+    }
+
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.LeftButton == MouseButtonState.Pressed)
