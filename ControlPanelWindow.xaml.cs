@@ -27,7 +27,9 @@ public partial class ControlPanelWindow : Window
         _perfProvider = perfProvider;
         _isLoading = true;
         InitializeComponent();
-        BtnUpdate.Content = $"🔄 Cập nhật ({AutoUpdater.CurrentVersionTag})";
+        BtnUpdate.Content = AutoUpdater.IsRunningAsMsixPackage
+            ? $"🛒 Microsoft Store ({AutoUpdater.CurrentVersionTag})"
+            : $"🔄 Cập nhật ({AutoUpdater.CurrentVersionTag})";
         SyncFromSettings();
 
         _perfTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -249,6 +251,12 @@ public partial class ControlPanelWindow : Window
 
     private async Task HandleUpdateButtonAsync()
     {
+        if (AutoUpdater.IsRunningAsMsixPackage)
+        {
+            AutoUpdater.OpenMicrosoftStoreUpdates();
+            return;
+        }
+
         if (_isUpdating) return;
         _isUpdating = true;
         BtnUpdate.IsEnabled = false;

@@ -194,7 +194,10 @@ public partial class App : System.Windows.Application
         menu.Items.Add(togglePet);
         menu.Items.Add(toggleMedia);
         menu.Items.Add(new WinForms.ToolStripSeparator());
-        menu.Items.Add("🔄 Kiểm tra cập nhật online", null, (_, _) => _ = _controlPanel.TriggerUpdateCheckFromTrayAsync());
+        string updateMenuLabel = AutoUpdater.IsRunningAsMsixPackage
+            ? "🛒 Kiểm tra cập nhật (MS Store)"
+            : "🔄 Kiểm tra cập nhật online";
+        menu.Items.Add(updateMenuLabel, null, (_, _) => _ = _controlPanel.TriggerUpdateCheckFromTrayAsync());
         menu.Items.Add(togglePause);
         menu.Items.Add("❌ Thoát LivelyDesk", null, (_, _) => ExitApp());
 
@@ -205,6 +208,9 @@ public partial class App : System.Windows.Application
 
     private async Task CheckUpdateOnStartupAsync()
     {
+        // Microsoft Store manages MSIX updates automatically — skip GitHub self-overwrite check
+        if (AutoUpdater.IsRunningAsMsixPackage) return;
+
         try
         {
             await Task.Delay(3000);

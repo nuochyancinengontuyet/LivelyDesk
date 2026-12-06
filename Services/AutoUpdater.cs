@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 
@@ -25,6 +26,42 @@ public static class AutoUpdater
     private const string LatestReleaseApiUrl = "https://api.github.com/repos/nuochyancinengontuyet/LivelyDesk/releases/latest";
 
     private static readonly HttpClient Http = CreateHttpClient();
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetCurrentPackageFullName(ref int packageFullNameLength, StringBuilder? packageFullName);
+
+    /// <summary>
+    /// Returns true when running as a packaged Microsoft Store (MSIX) app, false for standalone Portable ZIP.
+    /// </summary>
+    public static bool IsRunningAsMsixPackage { get; } = DetectMsixPackage();
+
+    private static bool DetectMsixPackage()
+    {
+        try
+        {
+            int length = 0;
+            int result = GetCurrentPackageFullName(ref length, null);
+            // ERROR_INSUFFICIENT_BUFFER (122) or ERROR_SUCCESS (0) means running inside an MSIX package
+            return result == 0 || result == 122;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static void OpenMicrosoftStoreUpdates()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "ms-windows-store://downloadsandupdates",
+                UseShellExecute = true
+            });
+        }
+        catch { }
+    }
 
     private static HttpClient CreateHttpClient()
     {
